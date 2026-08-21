@@ -1,0 +1,153 @@
+# RetroScope pipeline config. Every tunable lives here, nothing hardcoded
+# in modules (BACKEND_SPEC.md section 1).
+#
+# `profile` selects an exam-mode parameter set (BACKEND_SPEC.md addendum).
+# At load, pipeline/config.py deep-merges profiles[profile] over these base
+# values -- profile keys win on conflict, everything else (stabilize,
+# periodic, motion.flow/downscale/chromaticity, objects.weights/conf/etc,
+# interactions.permutations/p_thresh, fast_pass) is shared as-is.
+profile: screen          # screen | paper | auto
+
+stabilize:
+  enabled: true
+  orb_features: 1000
+  min_inliers: 30
+  reanchor_every: 300
+  crop_pct: 0.03
+
+periodic:
+  enabled: true
+  fft_frames: 512
+  ratio_thresh: 0.40
+  dilate: 5
+
+motion:
+  stride: 2                # process every Nth frame
+  flow: dis                # dis | farneback
+  downscale: 0.5
+  chromaticity: true
+  head_weighting: 1.0      # overridden per profile
+
+scoring:
+  window_s: 3.0
+  peer_weight: 0.7
+  self_weight: 0.3
+  self_baseline_s: 60.0
+  mad_floor_frac: 0.05     # overridden per profile; mandatory floor, see F7
+  mad_floor_abs: 0.1
+
+segment:
+  enter_z: 2.5
+  exit_z: 1.5
+  min_duration_s: 1.5
+  merge_gap_s: 2.0
+  max_duration_s: 30.0
+  red_z: 4.0
+
+seats:
+  auto_detect: true
+  method: motion           # motion | monitor, overridden per profile
+  roi: full_body           # full_body | head_shoulders
+  roi_height_frac: 0.55
+  percentile: 70
+  min_area: 500
+  max_area: 20000
+  pad_pct: 0.20
+
+screens:
+  mask_enabled: false      # screen-mode only; see screens.py
+  mask_dilate: 7
+  glow_compensate: true
+  bright_percentile: 85
+  close_kernel: 15
+  aspect_min: 1.1
+  aspect_max: 2.2
+  temporal_var_thresh: 25.0
+  sample_frames: 40
+
+objects:
+  enabled: true
+  weights: yolov8n.pt      # COCO pretrained until fine-tuned weights exist
+  conf: 0.35
+  crop_pad_pct: 0.30
+  coco_map:                # COCO class -> our label
+    67: phone              # cell phone
+  blur_thresh: 100.0
+  min_region_px: 1024
+  expect: [phone, paper_note]
+  lap_region: true
+
+interactions:
+  window_s: 2.0
+  permutations: 1000
+  p_thresh: 0.01
+  require_direction: false
+
+fast_pass:
+  enabled: true
+  percentile: 60
+  smooth_s: 5.0
+
+# --- exam mode profiles (BACKEND_SPEC.md addendum) ---------------------
+# screen is the default: the organizer dataset is a computer-based exam.
+# paper applies to our own filmed footage. auto inspects the reference
+# frame (see screens.py: detect_and_validate) and picks one.
+profiles:
+  screen:
+    scoring:
+      window_s: 4.0
+      mad_floor_frac: 0.15
+      mad_floor_abs: 0.5
+      peer_weight: 0.6
+      self_weight: 0.4
+    segment:
+      enter_z: 3.0
+      exit_z: 1.8
+      min_duration_s: 1.0
+      merge_gap_s: 3.0
+      red_z: 5.0
+    seats:
+      method: monitor
+      roi: head_shoulders
+      roi_height_frac: 0.55
+    screens:
+      mask_enabled: true
+      mask_dilate: 7
+      glow_compensate: true
+    motion:
+      stride: 2
+      head_weighting: 2.0
+    objects:
+      expect: [phone]
+      lap_region: false
+    interactions:
+      window_s: 3.0
+      require_direction: true
+
+  paper:
+    scoring:
+      window_s: 3.0
+      mad_floor_frac: 0.05
+      mad_floor_abs: 0.1
+      peer_weight: 0.7
+      self_weight: 0.3
+    segment:
+      enter_z: 2.5
+      exit_z: 1.5
+      min_duration_s: 1.5
+      merge_gap_s: 2.0
+      red_z: 4.0
+    seats:
+      method: motion
+      roi: full_body
+    screens:
+      mask_enabled: false
+    motion:
+      stride: 2
+      head_weighting: 1.0
+    objects:
+      expect: [phone, paper_note]
+      lap_region: true
+    interactions:
+      window_s: 2.0
+      require_direction: false
