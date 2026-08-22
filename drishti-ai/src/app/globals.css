@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* Forensic-instrument palette, matching the reference frontend
+   (web/tailwind.config.js) so Drishti AI reads as the same product line
+   as RetroScope rather than a generic dashboard. Desaturated alert
+   colours are deliberate: SPEC.md's design direction warns against a
+   screaming red, which reads as an accusation rather than an observation.
+   Dark is the default/original look (see ThemeProvider.tsx); light is
+   the same palette with luminance inverted and severity/accent hues
+   darkened to hold contrast on a pale background, not a different theme. */
+:root {
+  --color-bg: #141210;
+  --color-panel: #1e1b18;
+  --color-lane: #262220;
+  --color-line: #312c27;
+  --color-text: #ede8e1;
+  --color-dim: #8b8179;
+  --color-calm: #5c8a6b;
+  --color-warn: #c9a227;
+  --color-alert: #b4534a;
+  --color-accent: #6e8fa8;
+  color-scheme: dark;
+
+  --background: var(--color-bg);
+  --foreground: var(--color-text);
+  /* shadcn/ui's canonical --border token, aliased to the existing line
+     color rather than introducing a second border system -- lets
+     shadcn components (e.g. components/ui/orbiting-circles-02.tsx) use
+     the standard border-border/bg-background utility classes and stay
+     on-palette automatically in both themes. */
+  --border: var(--color-line);
+}
+
+[data-theme="light"] {
+  --color-bg: #f6f4f1;
+  --color-panel: #ffffff;
+  --color-lane: #ece8e2;
+  --color-line: #d8d2c8;
+  --color-text: #211e1a;
+  --color-dim: #6f665c;
+  --color-calm: #3f6b4c;
+  --color-warn: #8a660f;
+  --color-alert: #963f36;
+  --color-accent: #34597e;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--color-bg);
+  --color-panel: var(--color-panel);
+  --color-lane: var(--color-lane);
+  --color-line: var(--color-line);
+  --color-text: var(--color-text);
+  --color-dim: var(--color-dim);
+  --color-calm: var(--color-calm);
+  --color-warn: var(--color-warn);
+  --color-alert: var(--color-alert);
+  --color-accent: var(--color-accent);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-border: var(--border);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+* {
+  border-color: var(--color-line);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

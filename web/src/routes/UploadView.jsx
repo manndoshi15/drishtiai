@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { startJob } from '../lib/api';
+import { getSession, listSessions, startJob } from '../lib/api';
 import { useSessionContext } from '../state/SessionContext';
 import { normalizeRoomKey, resolveRoomName } from '../lib/rooms';
 import { suggestCameraLabel, suggestRoomName } from '../lib/parseFilename';
@@ -14,12 +14,27 @@ let fileSeq = 0;
 // rows), several separate rooms (several groups), and any mix of the two
 // in the same batch. There are no separate upload modes.
 export default function UploadView() {
-  const { session } = useSessionContext();
+  const { session, setSession } = useSessionContext();
   const [label, setLabel] = useState('');
   const [rows, setRows] = useState([]);
   const [starting, setStarting] = useState(false);
+  const [recentSessions, setRecentSessions] = useState([]);
   const inputRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let alive = true;
+    listSessions().then((s) => alive && setRecentSessions(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openRecentSession = async (jobId) => {
+    const result = await getSession(jobId);
+    setSession(result);
+    navigate('/');
+  };
 
   const existingRooms = useMemo(() => {
     const seen = new Map();
@@ -216,6 +231,27 @@ export default function UploadView() {
       >
         Start analysis
       </button>
+
+      {rows.length === 0 && recentSessions.length > 0 && (
+        <div className="w-full max-w-3xl space-y-2">
+          <h2 className="text-xs text-dim">Recent sessions</h2>
+          <div className="space-y-2">
+            {recentSessions.map((s) => (
+              <button
+                key={s.job_id}
+                className="w-full flex items-center justify-between gap-3 bg-panel border border-line rounded px-3 py-2 text-left transition hover:border-accent disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={s.status !== 'complete'}
+                onClick={() => openRecentSession(s.job_id)}
+              >
+                <span className="text-sm text-text truncate">{s.label || 'Untitled session'}</span>
+                <span className="text-xs font-mono text-dim shrink-0">
+                  {s.status === 'complete' ? s.created_at && new Date(s.created_at * 1000).toLocaleDateString() : s.status}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "drishti-ai",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "drishti-ai", "run", "dev", "--", "--port", "3000"],
+      "port": 3000
     }
   ]
 }

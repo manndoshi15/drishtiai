@@ -44,7 +44,21 @@ def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """owner_email was added after jobs already existed in the wild (see
+    drishti-ai's per-user Dashboard/Upload) -- ALTER TABLE rather than
+    changing SCHEMA so existing databases pick it up instead of erroring.
+    Rows created before this migration keep owner_email NULL, i.e. they
+    belong to no one and won't show up on any signed-in user's Dashboard.
+    """
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    if "owner_email" not in cols:
+        conn.execute("ALTER TABLE jobs ADD COLUMN owner_email TEXT")
+        conn.commit()
 
 
 _conn: sqlite3.Connection | None = None
@@ -57,12 +71,18 @@ def conn() -> sqlite3.Connection:
     return _conn
 
 
-def create_job(job_id: str, label: str, rooms: list[str], total_footage_s: float) -> None:
+def create_job(
+    job_id: str,
+    label: str,
+    rooms: list[str],
+    total_footage_s: float,
+    owner_email: str | None = None,
+) -> None:
     now = time.time()
     conn().execute(
-        "INSERT INTO jobs (job_id, status, stage, progress, elapsed_s, speed_multiplier, rooms_json, created_at, updated_at, label, total_footage_s) "
-        "VALUES (?, 'processing', 'Reading video', 0, 0, 0, ?, ?, ?, ?, ?)",
-        (job_id, json.dumps([{"room": r, "progress": 0.0} for r in rooms]), now, now, label, total_footage_s),
+        "INSERT INTO jobs (job_id, status, stage, progress, elapsed_s, speed_multiplier, rooms_json, created_at, updated_at, label, total_footage_s, owner_email) "
+        "VALUES (?, 'processing', 'Reading video', 0, 0, 0, ?, ?, ?, ?, ?, ?)",
+        (job_id, json.dumps([{"room": r, "progress": 0.0} for r in rooms]), now, now, label, total_footage_s, owner_email),
     )
     conn().commit()
 
@@ -122,6 +142,26 @@ def get_job(job_id: str) -> dict | None:
     if row is None:
         return None
     return dict(row)
+
+
+def list_jobs(limit: int = 50, owner_email: str | None = None) -> list[dict]:
+    """Recent sessions, newest first -- powers the "recent sessions" list
+    on UploadView so a completed session isn't a dead end you can only
+    reach by re-uploading. Pass owner_email to scope to one signed-in
+    user (drishti-ai's Dashboard/Upload); omit it for the unscoped list
+    the Vite frontend (web/) still relies on."""
+    if owner_email:
+        rows = conn().execute(
+            "SELECT job_id, status, label, created_at, updated_at, owner_email FROM jobs "
+            "WHERE owner_email = ? ORDER BY created_at DESC LIMIT ?",
+            (owner_email, limit),
+        ).fetchall()
+    else:
+        rows = conn().execute(
+            "SELECT job_id, status, label, created_at, updated_at, owner_email FROM jobs ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [dict(r) for r in rows]
 
 
 def get_result(job_id: str) -> dict | None:

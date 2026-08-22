@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useSessionContext } from '../state/SessionContext';
 import { fmtDuration } from '../lib/format';
+import { exportReport, getReportModelStatus } from '../lib/api';
 
 // Icon rail glyphs are a two-letter placeholder, not a real icon set. The
 // project ships no icon library, and this keeps the rail legible without
@@ -65,6 +67,7 @@ export default function Shell() {
           <div className="flex items-center gap-3 text-xs font-mono text-dim shrink-0">
             <span>{session.rooms.length} rooms</span>
             <span>{fmtDuration(session.stats.footage_s)} footage</span>
+            <ExportReportButton sessionId={session.session_id} />
           </div>
         </header>
         <main className="flex-1 min-h-0 overflow-auto">
@@ -72,5 +75,61 @@ export default function Shell() {
         </main>
       </div>
     </div>
+  );
+}
+
+function ExportReportButton({ sessionId }) {
+  const [modelAvailable, setModelAvailable] = useState(null);
+  const [state, setState] = useState('idle'); // idle | generating | error
+
+  useEffect(() => {
+    let alive = true;
+    getReportModelStatus().then((s) => alive && setModelAvailable(s.available));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const handleExport = async () => {
+    setState('generating');
+    try {
+      const blob = await exportReport(sessionId, { narrative: true });
+      const url = URL.createObjectURL(blob);
+      // window.open() after an await has lost the click's user-activation
+      // context and gets silently popup-blocked in most browsers. A
+      // synthetic <a download> click doesn't need that activation window.
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${sessionId}-report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      setState('idle');
+    } catch (err) {
+      console.error('report export failed:', err);
+      setState('error');
+    }
+  };
+
+  return (
+    <button
+      className="px-2 py-1 border border-line rounded text-text hover:border-accent transition disabled:opacity-50"
+      onClick={handleExport}
+      disabled={state === 'generating'}
+      title={
+        modelAvailable === false
+          ? 'Gemma 3 report model unavailable, falling back to the template summary'
+          : 'Generate an observational report (seat, timing, motion, evidence per event) as a PDF'
+      }
+    >
+      {state === 'generating'
+        ? 'Generating...'
+        : state === 'error'
+          ? 'Export failed, retry'
+          : modelAvailable === false
+            ? 'Export report (template)'
+            : 'Export report'}
+    </button>
   );
 }

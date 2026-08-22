@@ -83,6 +83,34 @@ profile per room and `data/results/organizer_full.json` for the raw
 `profile_evidence` (surfaced by the CLI, not currently persisted into
 the session JSON itself -- see assumptions in the final report).
 
+## Narrative reports (Gemma 3 / Ollama)
+
+Added `pipeline/narrate.py` + `GET /api/narrative/{job_id}` + `GET
+/api/report/{job_id}?narrative=1`. Runs Gemma 3 (4.3B, Q4_K_M, local via
+Ollama, GPU-accelerated on this machine's RTX 4050) to turn each event's
+raw measurements into fluent prose, strictly observational -- same house
+rule as F14's template summaries (SPEC.md: never assert guilt, never say
+"cheating"), enforced two ways: a system prompt asking for it, and a
+regex safety net (`_enforce_observational_language`) that redacts banned
+terms regardless of whether the model obeyed. `tests/test_narrate_safety.py`
+proves the redaction actually fires (including a word-boundary check so
+"cheetah" doesn't get flagged for containing "cheat"). Falls back to the
+deterministic template summary if Ollama isn't running or the model isn't
+pulled, so report generation degrades rather than breaks the pipeline.
+
+Verified against a real completed job: overview + 2 event paragraphs
+generated in 24.6s, zero banned-term redactions needed (the model
+followed the system prompt on its own), output reads like:
+
+> "Event evt-room-1-01 involved seat A1 between 0 and 7 seconds. Motion
+> intensity at this location reached 17.1 times the room baseline. No
+> objects were detected, and no other seats were detected as
+> co-occurring during this time window."
+
+-- states exactly what was measured, explicitly notes the absence of
+corroborating evidence rather than papering over it, never characterises
+the student.
+
 ## Validation results
 
 - `tests/test_mad_floor.py`: both profiles produce **zero events** on a

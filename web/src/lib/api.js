@@ -63,6 +63,42 @@ async function mockGetJobStatus(jobId) {
 
 // --- real API ------------------------------------------------------------
 
+// Recent sessions, so a completed review is reachable again without
+// re-uploading. Used by UploadView's "Recent sessions" list.
+export async function listSessions() {
+  if (USE_MOCK) return [];
+  try {
+    const res = await fetch(`${BASE}/api/sessions`);
+    if (!res.ok) throw new Error(`sessions ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    console.warn('RetroScope API unreachable, no recent sessions:', err);
+    return [];
+  }
+}
+
+// Whether the local Gemma 3 report model is actually reachable, so the UI
+// can say "using template report" instead of just failing silently.
+export async function getReportModelStatus() {
+  if (USE_MOCK) return { available: false };
+  try {
+    const res = await fetch(`${BASE}/api/ollama/status`);
+    if (!res.ok) return { available: false };
+    return await res.json();
+  } catch {
+    return { available: false };
+  }
+}
+
+// Observational narrative report (see pipeline/narrate.py) as a PDF blob.
+// Generation can take real time (one LLM call per event), so callers
+// should show a loading state around this.
+export async function exportReport(jobId, { narrative = true } = {}) {
+  const res = await fetch(`${BASE}/api/report/${jobId}?narrative=${narrative ? 1 : 0}`);
+  if (!res.ok) throw new Error(`report ${res.status}`);
+  return res.blob();
+}
+
 export async function getSession(id) {
   if (USE_MOCK) return mock;
   try {
