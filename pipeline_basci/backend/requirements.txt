@@ -1,0 +1,14 @@
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+ultralytics>=8.3.0
+torch>=2.4.0
+torchvision>=0.19.0
+requests>=2.31.0
+python-multipart>=0.0.9
+aiofiles>=23.0.0
+
+# Audio (L2c: VAD/diarization) was removed — exam-hall CCTV footage never has
+# an audio track, so silero-vad/webrtcvad/pyannote.audio are no longer used.

@@ -1,0 +1,2497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MotionScope AI — Exam Proctor Dashboard</title>
+  <meta name="description" content="MotionScope AI CCTV Exam Monitoring Dashboard — real-time motion analysis, object detection, and VLM verification." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* ===========================
+       DESIGN TOKENS
+    =========================== */
+    :root {
+      --bg-root:       #080c14;
+      --bg-panel:      rgba(13, 18, 32, 0.85);
+      --bg-card:       rgba(20, 28, 50, 0.7);
+      --bg-input:      rgba(255,255,255,0.05);
+      --border:        rgba(100,130,255,0.15);
+      --border-glow:   rgba(100,130,255,0.40);
+      --accent:        #5b8cff;
+      --accent2:       #a855f7;
+      --accent3:       #22d3ee;
+      --text-pri:      #e8eeff;
+      --text-sec:      #8a9bc4;
+      --text-muted:    #4a5680;
+      --high:   #ff4d6d;
+      --medium: #f97316;
+      --low:    #fbbf24;
+      --none:   #22c55e;
+      --glass:  blur(18px) saturate(160%);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-root);
+      color: var(--text-pri);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(91,140,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(91,140,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: -30%; left: -20%;
+      width: 80%; height: 70%;
+      background: radial-gradient(ellipse, rgba(91,140,255,0.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ===========================
+       LAYOUT
+    =========================== */
+    .app {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      grid-template-columns: 300px 1fr 340px;
+      grid-template-areas:
+        "header header header"
+        "sidebar main events";
+      height: 100vh;
+      gap: 0;
+    }
+
+    /* ===========================
+       HEADER
+    =========================== */
+    header {
+      grid-area: header;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 16px;
+      background: rgba(8,12,20,0.95);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: var(--glass);
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 17px; font-weight: 700; letter-spacing: -0.3px;
+    }
+    .logo-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      box-shadow: 0 0 16px rgba(91,140,255,0.4);
+    }
+    .logo-text { color: var(--text-pri); }
+    .logo-text span { color: var(--accent); }
+
+    .header-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px; font-weight: 600;
+      background: rgba(91,140,255,0.12);
+      border: 1px solid rgba(91,140,255,0.3);
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .header-right {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 12px;
+    }
+
+    .vlm-status {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--text-sec);
+    }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s;
+    }
+    .status-dot.online { background: var(--none); box-shadow: 0 0 6px var(--none); }
+    .status-dot.offline { background: var(--high); }
+
+    /* ===========================
+       SIDEBAR (Controls)
+    =========================== */
+    aside {
+      grid-area: sidebar;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      backdrop-filter: var(--glass);
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+
+    .section-label {
+      font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+      color: var(--text-muted); text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .control-group { display: flex; flex-direction: column; gap: 10px; }
+
+    label {
+      font-size: 12px; color: var(--text-sec); font-weight: 500;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-pri);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+      appearance: none;
+    }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(91,140,255,0.15);
+    }
+    select option { background: #0d1220; }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      accent-color: var(--accent);
+      background: var(--bg-input);
+      border-radius: 4px;
+      border: none;
+    }
+
+    .slider-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px;
+    }
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--accent);
+      min-width: 40px; text-align: right;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 4px 0;
+    }
+
+    /* Run button */
+    #btn-run {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-family: inherit; font-size: 14px; font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(91,140,255,0.35);
+      position: relative; overflow: hidden;
+    }
+    #btn-run:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 28px rgba(91,140,255,0.5);
+    }
+    #btn-run:active:not(:disabled) { transform: translateY(0); }
+    #btn-run:disabled {
+      opacity: 0.5; cursor: not-allowed; transform: none;
+    }
+    #btn-run::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.5s;
+    }
+    #btn-run:hover::after { transform: translateX(100%); }
+
+    /* ===========================
+       MAIN PANEL
+    =========================== */
+    main {
+      grid-area: main;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: var(--glass);
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 12px; font-weight: 600;
+      color: var(--text-sec);
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card-title .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+    }
+
+    /* Progress */
+    .progress-track {
+      height: 6px; border-radius: 3px;
+      background: rgba(255,255,255,0.06);
+      overflow: hidden; margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 3px;
+      transition: width 0.4s ease;
+      width: 0%;
+      position: relative;
+    }
+    .progress-fill::after {
+      content: '';
+      position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 8px var(--accent2);
+    }
+
+    .progress-label {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: var(--text-sec);
+    }
+
+    /* Log */
+    #log-container {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--text-sec);
+      max-height: 220px;
+      overflow-y: auto;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    #log-container .log-line { padding: 1px 0; }
+    #log-container .log-line.done { color: var(--none); }
+    #log-container .log-line.error { color: var(--high); }
+    #log-container .log-line.l1 { color: #60a5fa; }
+    #log-container .log-line.l2 { color: var(--accent2); }
+    #log-container .log-line.l3 { color: var(--accent3); }
+    #log-container .log-line.l4 { color: #fbbf24; }
+
+    /* Summary stats */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+    }
+    .stat-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-val {
+      font-size: 28px; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+    .stat-lbl {
+      font-size: 10px; color: var(--text-muted);
+      margin-top: 4px; letter-spacing: 0.5px;
+    }
+
+    /* Heatmap */
+    #heatmap-img {
+      width: 100%; border-radius: 8px;
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    /* Frame viewer */
+    #frame-viewer {
+      display: none;
+    }
+    #frame-img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .frame-nav {
+      display: flex; align-items: center; gap: 8px; margin-top: 8px;
+    }
+    .btn-sm {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-sec);
+      font-family: inherit; font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-sm:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* VLM verdict card */
+    #verdict-card {
+      display: none;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-glow);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .verdict-badge {
+      display: inline-block;
+      padding: 4px 12px; border-radius: 20px;
+      font-size: 12px; font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .verdict-phone_use     { background: rgba(255,77,109,0.15); color: var(--high); border: 1px solid rgba(255,77,109,0.3); }
+    .verdict-chit_use      { background: rgba(249,115,22,0.15); color: var(--medium); border: 1px solid rgba(249,115,22,0.3); }
+    .verdict-seat_exchange { background: rgba(168,85,247,0.15); color: var(--accent2); border: 1px solid rgba(168,85,247,0.3); }
+    .verdict-talking       { background: rgba(34,211,238,0.12); color: var(--accent3); border: 1px solid rgba(34,211,238,0.3); }
+    .verdict-false_positive{ background: rgba(34,197,94,0.12); color: var(--none); border: 1px solid rgba(34,197,94,0.3); }
+    .verdict-unclear       { background: rgba(148,163,184,0.1); color: var(--text-sec); border: 1px solid var(--border); }
+
+    .conf-bar-wrap { height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin: 6px 0; }
+    .conf-bar { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width 0.5s; }
+    .verdict-expl { font-size: 12px; color: var(--text-sec); line-height: 1.5; }
+
+    /* ===========================
+       EVENTS PANEL (right)
+    =========================== */
+    .events-panel {
+      grid-area: events;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      backdrop-filter: var(--glass);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    .events-header {
+      font-size: 12px; font-weight: 600; color: var(--text-sec);
+      letter-spacing: 0.5px; padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .event-item {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    }
+    .event-item:hover {
+      border-color: var(--accent);
+      background: rgba(91,140,255,0.06);
+      transform: translateX(-2px);
+    }
+    .event-item.selected {
+      border-color: var(--accent);
+      background: rgba(91,140,255,0.1);
+      box-shadow: 0 0 0 1px rgba(91,140,255,0.3);
+    }
+
+    .event-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .risk-badge {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      padding: 2px 8px; border-radius: 4px;
+    }
+    .risk-HIGH   { background: rgba(255,77,109,0.2); color: var(--high); }
+    .risk-MEDIUM { background: rgba(249,115,22,0.2); color: var(--medium); }
+    .risk-LOW    { background: rgba(251,191,36,0.2); color: var(--low); }
+    .risk-NONE   { background: rgba(34,197,94,0.1); color: var(--none); }
+
+    .event-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--text-muted);
+    }
+
+    .event-classes {
+      font-size: 11px; color: var(--text-sec);
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;
+    }
+    .cls-tag {
+      padding: 1px 6px; border-radius: 4px;
+      background: rgba(91,140,255,0.1);
+      border: 1px solid rgba(91,140,255,0.2);
+      font-size: 10px; color: var(--accent);
+    }
+
+    .score-row {
+      display: flex; align-items: center; gap: 6px; margin-top: 6px;
+    }
+    .score-label { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+    .score-mini-bar { flex: 1; height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; }
+    .score-mini-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+    .score-val { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--accent); }
+
+    /* Compare table */
+    #compare-table {
+      display: none;
+      width: 100%; border-collapse: collapse;
+      font-size: 11px;
+    }
+    #compare-table th {
+      text-align: left; padding: 6px 8px;
+      color: var(--text-muted); font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+    #compare-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      color: var(--text-sec);
+    }
+    #compare-table tr:hover td { background: rgba(91,140,255,0.04); }
+
+    /* Empty state */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 10px;
+      padding: 40px 20px; text-align: center;
+      color: var(--text-muted);
+    }
+    .empty-icon { font-size: 40px; opacity: 0.4; }
+    .empty-text { font-size: 13px; line-height: 1.5; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(91,140,255,0.2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(91,140,255,0.4); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+    .tab {
+      padding: 5px 12px; border-radius: 6px;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer; color: var(--text-muted);
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .tab:hover { color: var(--text-sec); }
+    .tab.active {
+      background: rgba(91,140,255,0.12);
+      border-color: rgba(91,140,255,0.3);
+      color: var(--accent);
+    }
+
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.3s ease forwards; }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(91,140,255,0.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(91,140,255,0); }
+    }
+    .pulse { animation: pulse 2s infinite; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 13px; color: var(--text-pri);
+      backdrop-filter: var(--glass);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 100;
+      max-width: 300px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎯</div>
+      <div class="logo-text">Motion<span>Scope</span> AI</div>
+    </div>
+    <span class="header-badge">PS2 · Visioneers · DI2_43</span>
+    <div class="header-right">
+      <button class="btn-sm" onclick="toggleModelTester()" id="btn-modtest"
+        style="background:linear-gradient(135deg,rgba(168,85,247,0.3),rgba(91,140,255,0.3));color:#c084fc;border:1px solid rgba(168,85,247,0.4);padding:5px 14px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;" title="Test YOLO detection + pose on an uploaded image">
+        🔬 Model Tester
+      </button>
+      <button class="btn-sm" onclick="runSystemTest()" id="btn-sysTest"
+        style="background:rgba(34,211,238,0.15);color:var(--accent3);border:1px solid rgba(34,211,238,0.3);padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;" title="Test all pipeline components">
+        🧪 Diag
+      </button>
+      <button class="btn-sm" onclick="toggleAutoRunPanel()" id="btn-autorun"
+        style="background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;border:none;padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;">
+        ⚡ Auto-Run All
+      </button>
+      <button class="btn-sm" onclick="togglePastRunsPanel()" id="btn-pastruns"
+        style="background:rgba(99,102,241,0.2);color:var(--accent);border:1px solid rgba(99,102,241,0.3);padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;">
+        📂 Past Runs
+      </button>
+      <div class="vlm-status" id="vlm-status-wrap">
+        <span class="status-dot" id="vlm-dot"></span>
+        <span id="vlm-status-text">Checking LM Studio…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ MODEL TESTER OVERLAY ============ -->
+  <div id="modtest-overlay" style="display:none;position:fixed;inset:0;z-index:2000;
+    background:rgba(8,12,20,0.97);overflow-y:auto;padding:24px;
+    backdrop-filter:blur(20px);">
+
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <div>
+        <div style="font-size:20px;font-weight:700;color:var(--text-pri);margin-bottom:4px;">🔬 Model Tester</div>
+        <div style="font-size:12px;color:var(--text-muted);">Upload any image → test YOLO detection boxes OR pose skeleton live. Verify models work before running the full pipeline.</div>
+      </div>
+      <button onclick="toggleModelTester()" style="background:rgba(255,255,255,0.05);border:1px solid var(--border);color:var(--text-sec);font-size:20px;width:36px;height:36px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;">×</button>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1400px;margin:0 auto;">
+
+      <!-- ── DETECTION TEST ── -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:20px;">
+        <div style="font-size:13px;font-weight:700;color:var(--text-pri);margin-bottom:4px;">🔍 YOLO Object Detection</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:16px;">Detects phones (RED), paper/chits (YELLOW), persons (GREEN). Upload a real CCTV screenshot to verify.</div>
+
+        <!-- Model selector -->
+        <div style="display:flex;gap:10px;margin-bottom:12px;align-items:center;">
+          <label style="font-size:11px;color:var(--text-sec);flex-shrink:0;">Detector</label>
+          <select id="mt-detector" style="flex:1;background:var(--bg-input);border:1px solid var(--border);color:var(--text-pri);border-radius:6px;padding:5px 8px;font-size:12px;">
+            <option value="yolov8s" selected>YOLOv8s ✓ (recommended)</option>
+            <option value="yolov8n">YOLOv8n (faster)</option>
+            <option value="yolo11n">YOLO11n</option>
+            <option value="yoloe-26s-seg">YOLOE-26s (open-vocab)</option>
+          </select>
+          <label style="font-size:11px;color:var(--text-sec);flex-shrink:0;">Conf</label>
+          <input type="number" id="mt-conf" value="0.25" min="0.05" max="0.9" step="0.05"
+            style="width:60px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-pri);border-radius:6px;padding:5px 6px;font-size:12px;">
+        </div>
+
+        <!-- Drop zone -->
+        <div id="mt-det-drop" onclick="document.getElementById('mt-det-file').click()"
+          ondragover="event.preventDefault();this.style.borderColor='var(--accent)'"
+          ondragleave="this.style.borderColor='var(--border)'"
+          ondrop="handleDrop(event,'det')"
+          style="border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;
+          cursor:pointer;transition:border-color 0.2s;background:rgba(91,140,255,0.03);margin-bottom:12px;">
+          <div style="font-size:28px;margin-bottom:6px;">📸</div>
+          <div style="font-size:12px;color:var(--text-sec);">Click or drag &amp; drop image here</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">JPG / PNG / WEBP</div>
+          <input type="file" id="mt-det-file" accept="image/*" style="display:none" onchange="previewAndTest('det')">
+        </div>
+
+        <button id="mt-det-btn" onclick="runDetectionTest()" disabled
+          style="width:100%;padding:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;margin-bottom:14px;opacity:0.5;">
+          ▶ Run Detection Test
+        </button>
+
+        <!-- Result image -->
+        <div id="mt-det-result" style="display:none;">
+          <img id="mt-det-img" style="width:100%;border-radius:8px;border:1px solid var(--border);" alt="Detection result">
+          <div id="mt-det-stats" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+          <div id="mt-det-list" style="margin-top:10px;max-height:180px;overflow-y:auto;font-size:11px;font-family:'JetBrains Mono',monospace;"></div>
+        </div>
+        <div id="mt-det-spinner" style="display:none;text-align:center;padding:20px;">
+          <span class="spinner" style="width:24px;height:24px;"></span>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Running YOLO detection…</div>
+        </div>
+      </div>
+
+      <!-- ── POSE TEST ── -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:20px;">
+        <div style="font-size:13px;font-weight:700;color:var(--text-pri);margin-bottom:4px;">🦴 Pose Skeleton (YOLO11n-pose)</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:16px;">Detects 17 COCO keypoints + draws skeleton. Shows yaw/pitch angles and HEAD DOWN / LOOKING AWAY alerts — exactly what L2b uses to score talking signal.</div>
+
+        <div style="display:flex;gap:10px;margin-bottom:12px;align-items:center;">
+          <label style="font-size:11px;color:var(--text-sec);flex-shrink:0;">Conf</label>
+          <input type="number" id="mt-pose-conf" value="0.3" min="0.1" max="0.9" step="0.05"
+            style="width:60px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-pri);border-radius:6px;padding:5px 6px;font-size:12px;">
+          <span style="font-size:10px;color:var(--text-muted);">Model: <b style="color:var(--accent3);">yolo11n-pose.pt</b> (auto-downloads)</span>
+        </div>
+
+        <!-- Drop zone -->
+        <div id="mt-pose-drop" onclick="document.getElementById('mt-pose-file').click()"
+          ondragover="event.preventDefault();this.style.borderColor='var(--accent2)'"
+          ondragleave="this.style.borderColor='var(--border)'"
+          ondrop="handleDrop(event,'pose')"
+          style="border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;
+          cursor:pointer;transition:border-color 0.2s;background:rgba(168,85,247,0.03);margin-bottom:12px;">
+          <div style="font-size:28px;margin-bottom:6px;">🧍</div>
+          <div style="font-size:12px;color:var(--text-sec);">Click or drag &amp; drop image here</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:4px;">Best with a photo of a person</div>
+          <input type="file" id="mt-pose-file" accept="image/*" style="display:none" onchange="previewAndTest('pose')">
+        </div>
+
+        <button id="mt-pose-btn" onclick="runPoseTest()" disabled
+          style="width:100%;padding:10px;background:linear-gradient(135deg,var(--accent2),#ec4899);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;margin-bottom:14px;opacity:0.5;">
+          ▶ Run Pose Test
+        </button>
+
+        <!-- Result image -->
+        <div id="mt-pose-result" style="display:none;">
+          <img id="mt-pose-img" style="width:100%;border-radius:8px;border:1px solid var(--border);" alt="Pose result">
+          <div id="mt-pose-stats" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+          <div id="mt-pose-list" style="margin-top:10px;max-height:180px;overflow-y:auto;font-size:11px;font-family:'JetBrains Mono',monospace;"></div>
+        </div>
+        <div id="mt-pose-spinner" style="display:none;text-align:center;padding:20px;">
+          <span class="spinner" style="width:24px;height:24px;"></span>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Running pose estimation…</div>
+        </div>
+      </div>
+
+    </div><!-- /grid -->
+  </div><!-- /modtest-overlay -->
+
+
+  <!-- ============ SYSTEM TEST OVERLAY ============ -->
+  <div id="sysTest-overlay" style="display:none;position:fixed;top:56px;right:0;width:480px;height:calc(100vh - 56px);
+    background:rgba(8,12,20,0.97);border-left:1px solid var(--border);z-index:1001;overflow-y:auto;padding:16px;
+    box-shadow:-8px 0 32px rgba(0,0,0,0.5);backdrop-filter:blur(20px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:14px;font-weight:600;color:var(--text-pri)">🧪 System Diagnostics</span>
+      <button onclick="document.getElementById('sysTest-overlay').style.display='none'"
+        style="background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">
+      Tests every component that can silently fail. Run this before starting a pipeline run.
+    </div>
+    <button onclick="runSystemTest()" id="btn-run-sysTest"
+      style="width:100%;padding:8px;background:linear-gradient(135deg,var(--accent3),var(--accent));color:#fff;border:none;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;margin-bottom:12px;">
+      ▶ Run All Tests
+    </button>
+    <div id="sysTest-results" style="display:flex;flex-direction:column;gap:6px;"></div>
+  </div>
+
+  <!-- ============ PAST RUNS OVERLAY ============ -->
+  <div id="past-runs-overlay" style="display:none;position:fixed;top:56px;right:0;width:420px;height:calc(100vh - 56px);
+    background:rgba(8,12,20,0.97);border-left:1px solid var(--border);z-index:1000;overflow-y:auto;padding:16px;
+    box-shadow:-8px 0 32px rgba(0,0,0,0.5);backdrop-filter:blur(20px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:14px;font-weight:600;color:var(--text-pri)">📂 Past Runs</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-sm" onclick="loadPastRuns()" style="font-size:10px;">🔄 Refresh</button>
+        <button onclick="togglePastRunsPanel()" style="background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;line-height:1;">×</button>
+      </div>
+    </div>
+    <div id="past-runs-list">
+      <div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-text">Loading…</div></div>
+    </div>
+  </div>
+
+  <!-- ============ AUTO-RUN OVERLAY ============ -->
+  <div id="autorun-overlay" style="display:none;position:fixed;top:56px;right:0;width:460px;height:calc(100vh - 56px);
+    background:rgba(8,12,20,0.97);border-left:1px solid var(--border);z-index:1000;overflow-y:auto;padding:16px;
+    box-shadow:-8px 0 32px rgba(0,0,0,0.5);backdrop-filter:blur(20px);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <span style="font-size:14px;font-weight:600;color:var(--text-pri)">⚡ Auto-Run All Combinations</span>
+      <button onclick="toggleAutoRunPanel()" style="background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;line-height:1;">×</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">
+      Select videos and config options. All combinations will run one after another automatically.
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">📹 Videos to run</div>
+      <div id="autorun-videos" style="display:flex;flex-direction:column;gap:4px;font-size:11px;"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">🔍 Detectors</div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-det-yoloe26" checked> YOLOE-26s</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-det-yolo11"> YOLO11n</label>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">🚀 Trackers</div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-trk-bytetrack" checked> ByteTrack</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-trk-botsort"> BoT-SORT</label>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">🌊 Optical Flow</div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-flow-farneback" checked> Farneback</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;"><input type="checkbox" id="ar-flow-raft"> RAFT</label>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">🧠 VLM</div>
+        <select id="ar-vlm" style="width:100%;padding:4px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-pri);border-radius:4px;font-size:11px;">
+          <option value="qwen3-vl-4b-instruct" selected>Qwen3-VL-4B-Instruct ✓</option>
+          <option value="qwen3-vl-8b-instruct">Qwen3-VL-8B-Instruct</option>
+          <option value="qwen3-vl-4b">Qwen3-VL-4B</option>
+          <option value="qwen2.5-vl-7b-instruct">Qwen2.5-VL-7B-Instruct</option>
+          <option value="llava">LLaVA-OneVision</option>
+          <option value="moondream">Moondream</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="autorun-estimate" style="font-size:11px;color:var(--text-muted);margin-bottom:12px;padding:8px;background:rgba(99,102,241,0.08);border-radius:6px;"></div>
+
+    <!-- Quick Configs -->
+    <div style="margin-bottom:10px;">
+      <div style="font-size:11px;font-weight:600;color:var(--text-sec);margin-bottom:6px;">🎯 Quick Configs (pre-selected best setups)</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <button onclick="applyQuickConfig(0)" style="text-align:left;padding:6px 10px;background:rgba(91,140,255,0.08);border:1px solid var(--border);border-radius:6px;color:var(--text-sec);font-size:10px;cursor:pointer;">
+          <b style="color:var(--accent)">① Best Accuracy</b> — YOLOE-26s + ByteTrack + qwen3-vl-4b-instruct
+        </button>
+        <button onclick="applyQuickConfig(1)" style="text-align:left;padding:6px 10px;background:rgba(91,140,255,0.08);border:1px solid var(--border);border-radius:6px;color:var(--text-sec);font-size:10px;cursor:pointer;">
+          <b style="color:var(--accent)">② Fast Run</b> — YOLO11n + ByteTrack + qwen3-vl-4b-instruct
+        </button>
+        <button onclick="applyQuickConfig(2)" style="text-align:left;padding:6px 10px;background:rgba(91,140,255,0.08);border:1px solid var(--border);border-radius:6px;color:var(--text-sec);font-size:10px;cursor:pointer;">
+          <b style="color:var(--accent)">③ All Detectors</b> — YOLOE-26s + YOLO11n (compare both)
+        </button>
+        <button onclick="applyQuickConfig(3)" style="text-align:left;padding:6px 10px;background:rgba(91,140,255,0.08);border:1px solid var(--border);border-radius:6px;color:var(--text-sec);font-size:10px;cursor:pointer;">
+          <b style="color:var(--accent)">④ Tracker Compare</b> — YOLOE-26s + ByteTrack + BoT-SORT
+        </button>
+        <button onclick="applyQuickConfig(4)" style="text-align:left;padding:6px 10px;background:rgba(91,140,255,0.08);border:1px solid var(--border);border-radius:6px;color:var(--text-sec);font-size:10px;cursor:pointer;">
+          <b style="color:var(--accent)">⑤ Full Grid</b> — All detectors × all trackers (max coverage)
+        </button>
+      </div>
+    </div>
+
+    <button onclick="startAutoRun()" id="btn-start-autorun"
+      style="width:100%;padding:10px;background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;margin-bottom:10px;">
+      ▶ Start Auto-Run
+    </button>
+
+    <div id="autorun-log" style="font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:8px;display:none;"></div>
+  </div>
+
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside>
+
+    <div>
+      <div class="section-label">📁 Video Source</div>
+      <div class="control-group">
+        <label>
+          Select video file
+          <select id="sel-video">
+            <option value="">Loading videos…</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div>
+      <div class="section-label">🔍 L2 — Detector &amp; Tracker</div>
+      <div class="control-group">
+        <label>
+          Detection model
+          <select id="sel-detector">
+            <option value="">Loading…</option>
+          </select>
+        </label>
+        <label>
+          Tracker
+          <select id="sel-tracker">
+            <option value="bytetrack">ByteTrack (fast, default)</option>
+            <option value="botsort">BoT-SORT (re-ID, better for seat-swap)</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div>
+      <div class="section-label">🧠 L3 — VLM</div>
+      <div class="control-group">
+        <label>
+          VLM model (LM Studio)
+          <select id="sel-vlm">
+            <option value="">Loading…</option>
+          </select>
+        </label>
+        <label>
+          LM Studio URL
+          <input type="text" id="inp-lm-url" value="http://localhost:1235/v1" />
+        </label>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div>
+      <div class="section-label">⚙️ L1 — Motion Thresholds</div>
+      <div class="control-group">
+
+        <label>
+          Frame skip (1=every frame)
+          <div class="slider-row">
+            <input type="range" id="sl-frame-skip" min="1" max="8" step="1" value="2" oninput="updateSlider('frame-skip')" />
+            <span class="slider-val" id="val-frame-skip">2</span>
+          </div>
+        </label>
+
+        <label>
+          Event open threshold
+          <div class="slider-row">
+            <input type="range" id="sl-open-th" min="0.001" max="0.08" step="0.001" value="0.015" oninput="updateSlider('open-th')" />
+            <span class="slider-val" id="val-open-th">0.015</span>
+          </div>
+        </label>
+
+        <label>
+          Event close threshold
+          <div class="slider-row">
+            <input type="range" id="sl-close-th" min="0.001" max="0.04" step="0.001" value="0.006" oninput="updateSlider('close-th')" />
+            <span class="slider-val" id="val-close-th">0.006</span>
+          </div>
+        </label>
+
+        <label>
+          Detection confidence
+          <div class="slider-row">
+            <input type="range" id="sl-conf" min="0.1" max="0.9" step="0.05" value="0.25" oninput="updateSlider('conf')" />
+            <span class="slider-val" id="val-conf">0.25</span>
+          </div>
+        </label>
+
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div>
+      <div class="section-label">⚖️ L4 — Fusion Weights</div>
+      <div class="control-group">
+        <label>
+          Motion weight
+          <div class="slider-row">
+            <input type="range" id="sl-w-motion" min="0" max="1" step="0.05" value="0.20" oninput="updateSlider('w-motion')" />
+            <span class="slider-val" id="val-w-motion">0.20</span>
+          </div>
+        </label>
+        <label>
+          Detection weight
+          <div class="slider-row">
+            <input type="range" id="sl-w-det" min="0" max="1" step="0.05" value="0.40" oninput="updateSlider('w-det')" />
+            <span class="slider-val" id="val-w-det">0.40</span>
+          </div>
+        </label>
+        <label>
+          VLM weight
+          <div class="slider-row">
+            <input type="range" id="sl-w-vlm" min="0" max="1" step="0.05" value="0.40" oninput="updateSlider('w-vlm')" />
+            <span class="slider-val" id="val-w-vlm">0.40</span>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <div>
+      <div class="section-label">🚀 Advanced Options</div>
+      <div class="control-group">
+        <label>
+          L1 Optical Flow
+          <select id="sel-flow-backend">
+            <option value="farneback">Farneback (fast, default)</option>
+            <option value="raft">RAFT (ECCV 2020, better low-light)</option>
+          </select>
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chk-lavad" checked style="width:15px;height:15px;accent-color:var(--accent);" />
+          <span>L3 LAVAD mode <small style="color:var(--text-muted)">(CVPR 2024)</small></span>
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="chk-pose" checked style="width:15px;height:15px;accent-color:var(--accent);" />
+          <span>L2b Head Pose Analysis</span>
+        </label>
+        <!-- L2c Audio VAD removed: exam-hall CCTV footage never has an audio track. -->
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <button id="btn-run" onclick="startRun()">
+      <span id="btn-icon">▶</span>
+      <span id="btn-label">Run Pipeline</span>
+    </button>
+
+    <button class="btn-sm" id="btn-heatmap" onclick="loadHeatmap()" style="margin-top:4px; width:100%;">
+      🌡️ Generate Heatmap
+    </button>
+
+  </aside>
+
+  <!-- ============ MAIN PANEL ============ -->
+  <main>
+
+    <!-- Progress -->
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> Pipeline Progress</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-label">
+        <span id="progress-msg">Ready — select a video and click Run</span>
+        <span id="progress-pct">0%</span>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+      <div class="card-title"><span class="dot" style="background:var(--accent3)"></span> Activity Log</div>
+      <div id="log-container">
+        <div class="log-line">MotionScope AI ready. Waiting for job…</div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="card" id="stats-card" style="display:none">
+      <div class="card-title"><span class="dot" style="background:var(--low)"></span> Run Summary</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val" id="stat-events">0</div>
+          <div class="stat-lbl">Total Events</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-high" style="background:linear-gradient(135deg,var(--high),#ff8a65);-webkit-background-clip:text;-webkit-text-fill-color:transparent">0</div>
+          <div class="stat-lbl">HIGH Risk</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-medium" style="background:linear-gradient(135deg,var(--medium),#fbbf24);-webkit-background-clip:text;-webkit-text-fill-color:transparent">0</div>
+          <div class="stat-lbl">MEDIUM Risk</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="stat-elapsed">0s</div>
+          <div class="stat-lbl">Elapsed</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="card" id="heatmap-card" style="display:none">
+      <div class="card-title"><span class="dot" style="background:#f97316"></span> Motion Heatmap</div>
+      <img id="heatmap-img" alt="Motion heatmap" />
+    </div>
+
+    <!-- Frame viewer -->
+    <div class="card" id="frame-viewer">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('frame')">Frame View</div>
+        <div class="tab" onclick="switchTab('verdict')">VLM Verdict</div>
+      </div>
+
+      <div id="tab-frame">
+        <img id="frame-img" alt="Annotated frame" />
+        <div class="frame-nav">
+          <button class="btn-sm" onclick="prevKeyframe()">◀ Prev</button>
+          <span style="font-size:11px;color:var(--text-muted);flex:1;text-align:center" id="frame-label">Frame —</span>
+          <button class="btn-sm" onclick="nextKeyframe()">Next ▶</button>
+        </div>
+      </div>
+
+      <div id="tab-verdict" style="display:none">
+        <div id="verdict-card">
+          <div id="verdict-badge" class="verdict-badge"></div>
+          <div class="conf-bar-wrap"><div class="conf-bar" id="conf-bar"></div></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px" id="conf-label"></div>
+          <div class="verdict-expl" id="verdict-expl"></div>
+          <div style="margin-top:8px;font-size:10px;color:var(--text-muted)" id="verdict-model"></div>
+        </div>
+      </div>
+
+      <div id="tab-compare" style="display:none">
+        <div id="compare-container">
+          <div class="empty-state">
+            <div class="empty-icon">📊</div>
+            <div class="empty-text">Run the pipeline multiple times with different settings to compare results here.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-past" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-size:12px;color:var(--text-muted)">All saved pipeline runs — click a run to review it fully</span>
+          <button class="btn-sm" onclick="loadPastRuns()" style="font-size:10px;">🔄 Refresh</button>
+        </div>
+        <div id="past-runs-list">
+          <div class="empty-state"><div class="empty-icon">🕐</div><div class="empty-text">Loading…</div></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ============ EVENTS PANEL ============ -->
+  <div class="events-panel">
+    <div class="events-header">
+      <span>Detected Events</span>
+      <span id="events-count" style="color:var(--text-muted)">—</span>
+    </div>
+
+    <!-- Event log search/filter (spec §7 — filter by risk, verdict type, time range) -->
+    <div id="events-filter-bar" style="display:none; padding:8px 10px; border-bottom:1px solid var(--border); display:flex; flex-direction:column; gap:6px;">
+      <input type="text" id="ev-search" placeholder="🔍 Search explanation, classes, camera…"
+             oninput="applyEventFilters()"
+             style="width:100%; box-sizing:border-box; padding:6px 8px; font-size:11px; border-radius:6px; border:1px solid var(--border); background:var(--bg-2); color:var(--text-pri);" />
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <select id="ev-filter-risk" onchange="applyEventFilters()" style="flex:1; min-width:90px; padding:5px 6px; font-size:11px; border-radius:6px; border:1px solid var(--border); background:var(--bg-2); color:var(--text-pri);">
+          <option value="">All risk levels</option>
+          <option value="HIGH">🔴 HIGH</option>
+          <option value="MEDIUM">🟠 MEDIUM</option>
+          <option value="LOW">🟢 LOW</option>
+          <option value="NONE">⚪ NONE</option>
+        </select>
+        <select id="ev-filter-verdict" onchange="applyEventFilters()" style="flex:1; min-width:110px; padding:5px 6px; font-size:11px; border-radius:6px; border:1px solid var(--border); background:var(--bg-2); color:var(--text-pri);">
+          <option value="">All verdict types</option>
+          <option value="phone_use">📱 Phone Use</option>
+          <option value="chit_use">📄 Chit/Paper</option>
+          <option value="seat_exchange">🔄 Seat Exchange</option>
+          <option value="talking">💬 Talking</option>
+          <option value="false_positive">✅ False Positive</option>
+          <option value="unclear">❓ Unclear</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <span style="font-size:10px; color:var(--text-muted); white-space:nowrap;">time (s)</span>
+        <input type="number" id="ev-filter-min-ts" placeholder="min" min="0" oninput="applyEventFilters()"
+               style="width:100%; padding:5px 6px; font-size:11px; border-radius:6px; border:1px solid var(--border); background:var(--bg-2); color:var(--text-pri);" />
+        <span style="font-size:10px; color:var(--text-muted);">–</span>
+        <input type="number" id="ev-filter-max-ts" placeholder="max" min="0" oninput="applyEventFilters()"
+               style="width:100%; padding:5px 6px; font-size:11px; border-radius:6px; border:1px solid var(--border); background:var(--bg-2); color:var(--text-pri);" />
+        <button class="btn-sm" onclick="clearEventFilters()" title="Clear filters" style="flex-shrink:0;">✕</button>
+      </div>
+    </div>
+
+    <!-- Activity timeline (spec §6b) — click a segment to jump to that event -->
+    <div id="activity-timeline-card" style="display:none; padding:10px 12px; border-bottom:1px solid var(--border);">
+      <div style="font-size:10px; color:var(--text-muted); margin-bottom:6px; display:flex; justify-content:space-between;">
+        <span>Activity Timeline</span>
+        <span id="timeline-duration"></span>
+      </div>
+      <div id="activity-timeline" style="position:relative; height:28px; background:var(--bg-2); border-radius:5px; overflow:hidden; cursor:pointer;"></div>
+      <div style="display:flex; justify-content:space-between; font-size:9px; color:var(--text-muted); margin-top:2px;">
+        <span>0:00</span><span id="timeline-end-label">—</span>
+      </div>
+    </div>
+
+    <div id="events-list">
+      <div class="empty-state">
+        <div class="empty-icon">📹</div>
+        <div class="empty-text">Run the pipeline to see detected suspicious events.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let currentJobId = null;
+  let currentEvents = [];
+  let selectedEventIdx = -1;
+  let selectedKeyframeIdx = 0;
+  let runHistory = [];   // for compare tab
+
+  // ===========================
+  // INIT
+  // ===========================
+  window.addEventListener('DOMContentLoaded', () => {
+    fetchVideos();
+    fetchModels();
+    checkVLMStatus();
+    setInterval(checkVLMStatus, 10000);
+    // Pre-load past runs list so panel shows count immediately
+    loadPastRuns(false);
+  });
+
+  // ===========================
+  // PANEL TOGGLES (header buttons)
+  // ===========================
+  function togglePastRunsPanel() {
+    const panel = document.getElementById('past-runs-overlay');
+    const autoPanel = document.getElementById('autorun-overlay');
+    autoPanel.style.display = 'none';
+    const isOpen = panel.style.display !== 'none';
+    panel.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) loadPastRuns(false);
+  }
+
+  function toggleAutoRunPanel() {
+    const panel = document.getElementById('autorun-overlay');
+    const pastPanel = document.getElementById('past-runs-overlay');
+    pastPanel.style.display = 'none';
+    const isOpen = panel.style.display !== 'none';
+    panel.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) initAutoRunPanel();
+  }
+
+  function initAutoRunPanel() {
+    // Populate video checkboxes from available videos
+    fetch(`${API}/api/videos`).then(r => r.json()).then(data => {
+      const cont = document.getElementById('autorun-videos');
+      cont.innerHTML = (data.videos || []).map(v =>
+        `<label style="display:flex;align-items:center;gap:6px;">
+           <input type="checkbox" class="ar-video-cb" value="${v.path}" checked>
+           <span>${v.name} <span style="color:var(--text-muted)">(${v.size_mb} MB)</span></span>
+         </label>`
+      ).join('');
+      // Re-attach change listeners for estimate update
+      document.querySelectorAll('.ar-video-cb, [id^="ar-det-"], [id^="ar-trk-"], [id^="ar-flow-"]')
+        .forEach(el => el.addEventListener('change', updateAutoRunEstimate));
+      updateAutoRunEstimate();
+    }).catch(() => {});
+  }
+
+  function updateAutoRunEstimate() {
+    const videos   = document.querySelectorAll('.ar-video-cb:checked').length;
+    const dets     = ['yoloe26','yolo11'].filter(d => document.getElementById(`ar-det-${d}`)?.checked).length;
+    const trks     = ['bytetrack','botsort'].filter(t => document.getElementById(`ar-trk-${t}`)?.checked).length;
+    const flows    = ['farneback','raft'].filter(f => document.getElementById(`ar-flow-${f}`)?.checked).length;
+    const combos   = videos * Math.max(dets,1) * Math.max(trks,1) * Math.max(flows,1);
+    const estMins  = combos * 10;
+    document.getElementById('autorun-estimate').innerHTML =
+      `📊 <b>${combos}</b> combination${combos !== 1 ? 's' : ''} selected &nbsp;·&nbsp; ⏱ Estimated time: <b>~${estMins}–${estMins * 1.5 | 0} min</b>`;
+  }
+
+  // ===========================
+  // DATA FETCHING
+  // ===========================
+  async function fetchVideos() {
+    try {
+      const r = await fetch(`${API}/api/videos`);
+      const data = await r.json();
+      const sel = document.getElementById('sel-video');
+      sel.innerHTML = data.videos.map(v =>
+        `<option value="${v.path}">${v.name} (${v.size_mb} MB)</option>`
+      ).join('');
+    } catch (e) {
+      document.getElementById('sel-video').innerHTML =
+        '<option value="">⚠ Backend not running (see SETUP.md)</option>';
+      toast('⚠️ Backend not reachable — run: python backend/app.py', 5000);
+    }
+  }
+
+  async function fetchModels() {
+    try {
+      const r = await fetch(`${API}/api/models`);
+      const data = await r.json();
+
+      document.getElementById('sel-detector').innerHTML =
+        data.detectors.map(d => `<option value="${d.id}"${d.id==='yolov8s'?' selected':''}>${d.label}</option>`).join('');
+
+      document.getElementById('sel-vlm').innerHTML =
+        data.vlm_models.map(m => `<option value="${m.id}"${m.id==='qwen3-vl-8b-instruct'?' selected':''}>${m.label}</option>`).join('');
+    } catch (e) {
+      // silent — handled by fetchVideos toast
+    }
+  }
+
+  async function checkVLMStatus() {
+    const url = document.getElementById('inp-lm-url').value || 'http://localhost:1235/v1';
+    try {
+      const r = await fetch(`${API}/api/vlm_status?url=${encodeURIComponent(url)}`);
+      const data = await r.json();
+      const dot  = document.getElementById('vlm-dot');
+      const txt  = document.getElementById('vlm-status-text');
+      if (data.available) {
+        dot.className = 'status-dot online';
+        txt.textContent = `LM Studio: ${data.active_model || 'connected'}`;
+      } else {
+        dot.className = 'status-dot offline';
+        txt.textContent = 'LM Studio: offline';
+      }
+    } catch (e) {
+      document.getElementById('vlm-dot').className = 'status-dot offline';
+      document.getElementById('vlm-status-text').textContent = 'LM Studio: offline';
+    }
+  }
+
+  // ===========================
+  // SLIDER HELPERS
+  // ===========================
+  function updateSlider(id) {
+    const el = document.getElementById(`sl-${id}`);
+    document.getElementById(`val-${id}`).textContent = parseFloat(el.value).toFixed(
+      id.includes('th') || id.includes('conf') || id.includes('w-') ? 3 : 0
+    );
+  }
+
+  function getVal(id, isFloat) {
+    const v = document.getElementById(`sl-${id}`).value;
+    return isFloat ? parseFloat(v) : parseInt(v);
+  }
+
+  // ===========================
+  // RUN PIPELINE
+  // ===========================
+  async function startRun() {
+    const videoPath = document.getElementById('sel-video').value;
+    if (!videoPath) { toast('⚠️ Please select a video first', 3000); return; }
+
+    // Disable button
+    const btn = document.getElementById('btn-run');
+    btn.disabled = true;
+    document.getElementById('btn-icon').innerHTML = '<span class="spinner"></span>';
+    document.getElementById('btn-label').textContent = 'Running…';
+
+    // Reset UI
+    resetProgress();
+    clearLog();
+    document.getElementById('stats-card').style.display = 'none';
+    document.getElementById('frame-viewer').style.display = 'none';
+    currentEvents = [];
+    renderEvents([]);
+
+    const payload = {
+      video_path: videoPath,
+      detector: document.getElementById('sel-detector').value,
+      vlm_model: document.getElementById('sel-vlm').value,
+      frame_skip: getVal('frame-skip'),
+      event_open_th: getVal('open-th', true),
+      event_close_th: getVal('close-th', true),
+      conf_threshold: getVal('conf', true),
+      frame_sample_rate: 3,
+      lm_studio_url: document.getElementById('inp-lm-url').value,
+      w_motion: getVal('w-motion', true),
+      w_detection: getVal('w-det', true),
+      w_vlm: getVal('w-vlm', true),
+      w_pose: 0.15,          // pose signals now wired into score
+      device: 'cuda',
+      tracker: document.getElementById('sel-tracker').value,
+      flow_backend: document.getElementById('sel-flow-backend').value,
+      lavad_mode: document.getElementById('chk-lavad').checked,
+      enable_pose: document.getElementById('chk-pose').checked,
+      max_l1_dim: 640,       // downscale L1 for faster optical flow
+    };
+
+    try {
+      const r = await fetch(`${API}/api/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      currentJobId = data.job_id;
+      log(`Job ${currentJobId} started`, 'l1');
+      listenSSE(currentJobId, payload);
+    } catch (e) {
+      toast(`❌ Failed to start: ${e.message}`, 4000);
+      resetButton();
+    }
+  }
+
+  function listenSSE(jobId, payload) {
+    const es = new EventSource(`${API}/api/stream/${jobId}`);
+
+    es.onmessage = (e) => {
+      if (e.data === '[DONE]') {
+        es.close();
+        onJobDone(jobId, payload);
+        return;
+      }
+      try {
+        const ev = JSON.parse(e.data);
+        updateProgress(ev.pct, ev.msg);
+
+        // Detect layer from message
+        const msg = ev.msg || '';
+        let cls = '';
+        if (msg.includes('L1')) cls = 'l1';
+        else if (msg.includes('L2')) cls = 'l2';
+        else if (msg.includes('L3') || msg.includes('VLM')) cls = 'l3';
+        else if (msg.includes('L4') || msg.includes('fusion')) cls = 'l4';
+        log(msg, cls);
+
+        // If final data arrived inline
+        if (ev.data && ev.data.scored_events) {
+          handleResults(ev.data, payload);
+        }
+      } catch (err) { /* skip */ }
+    };
+
+    es.onerror = () => {
+      es.close();
+      // Poll once for final result
+      setTimeout(() => onJobDone(jobId, payload), 1000);
+    };
+  }
+
+  async function onJobDone(jobId, payload) {
+    try {
+      const r = await fetch(`${API}/api/results/${jobId}`);
+      const data = await r.json();
+      handleResults(data, payload);
+    } catch (e) {
+      toast(`❌ Could not fetch results: ${e.message}`, 4000);
+    }
+    resetButton();
+  }
+
+  function handleResults(data, payload) {
+    if (data.status === 'error') {
+      log(`ERROR: ${data.error}`, 'error');
+      toast(`❌ Pipeline error: ${data.error}`, 5000);
+      resetButton();
+      return;
+    }
+
+    const scored = data.scored_events || [];
+    currentEvents = scored;
+
+    // Show summary
+    const summary = data.summary || {};
+    const byRisk  = summary.by_risk_level || {};
+    document.getElementById('stat-events').textContent  = summary.total_events || scored.length;
+    document.getElementById('stat-high').textContent    = byRisk.HIGH || 0;
+    document.getElementById('stat-medium').textContent  = byRisk.MEDIUM || 0;
+    document.getElementById('stat-elapsed').textContent = `${data.elapsed_s || 0}s`;
+    document.getElementById('stats-card').style.display = 'block';
+
+    // Per-layer timing breakdown — click the Elapsed tile to see where the time went
+    // (L1 motion / L2 detection / L2b pose / L3 VLM / L4 fusion).
+    const timings = summary.layer_timings_s || {};
+    const elapsedCard = document.getElementById('stat-elapsed').closest('.stat-card');
+    if (elapsedCard && Object.keys(timings).length) {
+      const LABELS = {
+        l1_motion_s: 'L1 motion', l2_detection_s: 'L2 detection',
+        l2b_pose_s: 'L2b pose',
+        l3_vlm_s: 'L3 VLM', l4_fusion_s: 'L4 fusion',
+      };
+      const lines = Object.entries(timings)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `${LABELS[k] || k}: ${v}s`);
+      elapsedCard.title = lines.join('\n');
+      elapsedCard.style.cursor = 'help';
+    }
+
+    window.lastVideoDurationS = summary.video_duration_s || 0;
+    document.getElementById('events-filter-bar').style.display = scored.length ? 'flex' : 'none';
+    renderEvents(scored);
+    renderActivityTimeline(scored, window.lastVideoDurationS);
+
+    // Store run for comparison
+    runHistory.push({
+      timestamp: new Date().toLocaleTimeString(),
+      detector: payload.detector,
+      vlm: payload.vlm_model,
+      total: scored.length,
+      high: byRisk.HIGH || 0,
+      medium: byRisk.MEDIUM || 0,
+      elapsed: data.elapsed_s,
+    });
+    renderCompareTable();
+
+    if (scored.length > 0) {
+      log(`✅ Done — ${scored.length} events ranked`, 'done');
+      toast(`✅ ${scored.length} events detected`, 3000);
+      selectEvent(0);
+    } else {
+      log('✅ Done — no suspicious events found', 'done');
+      toast('✅ No suspicious events detected', 3000);
+    }
+
+    resetButton();
+  }
+
+  // ===========================
+  // EVENTS LIST
+  // ===========================
+  // ===========================
+  // EVENT LOG SEARCH / FILTER  (spec §7)
+  // ===========================
+  // IMPORTANT: `selectEvent(idx)` / loadFrame() index INTO currentEvents and that
+  // index is sent straight to the backend's /api/frame/{job_id}/{event_idx}/...
+  // endpoint, which indexes into the SAME scored_events array server-side. So
+  // filtering must never renumber events — it can only hide non-matching rows
+  // while keeping each visible row's original index intact.
+  function matchesEventFilters(ev) {
+    const q     = (document.getElementById('ev-search')?.value || '').trim().toLowerCase();
+    const risk  = document.getElementById('ev-filter-risk')?.value || '';
+    const vrd   = document.getElementById('ev-filter-verdict')?.value || '';
+    const minTs = parseFloat(document.getElementById('ev-filter-min-ts')?.value);
+    const maxTs = parseFloat(document.getElementById('ev-filter-max-ts')?.value);
+
+    if (risk && ev.risk_level !== risk) return false;
+    if (vrd && ev.vlm_verdict !== vrd) return false;
+    if (!isNaN(minTs) && ev.end_ts < minTs) return false;
+    if (!isNaN(maxTs) && ev.start_ts > maxTs) return false;
+    if (q) {
+      const haystack = [
+        ev.vlm_verdict, ev.vlm_explanation, ev.camera_id, ev.detector_used,
+        ...(ev.detected_classes || []),
+      ].join(' ').toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  }
+
+  function applyEventFilters() {
+    renderEvents(currentEvents);
+    renderActivityTimeline(currentEvents, window.lastVideoDurationS || 0);
+  }
+
+  function clearEventFilters() {
+    document.getElementById('ev-search').value = '';
+    document.getElementById('ev-filter-risk').value = '';
+    document.getElementById('ev-filter-verdict').value = '';
+    document.getElementById('ev-filter-min-ts').value = '';
+    document.getElementById('ev-filter-max-ts').value = '';
+    applyEventFilters();
+  }
+
+  function renderEvents(events) {
+    const list = document.getElementById('events-list');
+    const total = events.length;
+    const matchedIdx = events.map((ev, i) => [ev, i]).filter(([ev]) => matchesEventFilters(ev));
+    document.getElementById('events-count').textContent = total
+      ? (matchedIdx.length === total ? `${total} events` : `${matchedIdx.length} of ${total} events`)
+      : '—';
+
+    if (!total) {
+      list.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">✅</div>
+        <div class="empty-text">No events — run pipeline to analyse.</div>
+      </div>`;
+      return;
+    }
+    if (!matchedIdx.length) {
+      list.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-text">No events match the current filters.</div>
+      </div>`;
+      return;
+    }
+
+    list.innerHTML = matchedIdx.map(([ev, i]) => `
+      <div class="event-item fade-in" id="event-item-${i}" onclick="selectEvent(${i})">
+        <div class="event-top">
+          <span class="risk-badge risk-${ev.risk_level}">${ev.risk_level}</span>
+          <span class="event-time">${ev.start_ts.toFixed(1)}s – ${ev.end_ts.toFixed(1)}s</span>
+        </div>
+        <div style="font-size:11px;color:var(--accent2);margin-bottom:4px">
+          ${verdictEmoji(ev.vlm_verdict)} ${ev.vlm_verdict || 'unknown'}
+        </div>
+        <div class="event-classes">
+          ${(ev.detected_classes || []).map(c => `<span class="cls-tag">${c}</span>`).join('')}
+          ${ev.seat_exchange_detected ? '<span class="cls-tag" style="color:var(--medium);border-color:rgba(249,115,22,0.3)">🔄 swap</span>' : ''}
+          ${(ev.agreement_boost || 0) > 0 ? `<span class="cls-tag" style="color:var(--accent2);border-color:rgba(99,102,241,0.3)">+boost</span>` : ''}
+        </div>
+        <div class="score-row">
+          <span class="score-label">score</span>
+          <div class="score-mini-bar"><div class="score-mini-fill" style="width:${(ev.activity_score*100).toFixed(0)}%;background:${riskColor(ev.risk_level)}"></div></div>
+          <span class="score-val">${ev.activity_score.toFixed(3)}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ===========================
+  // ACTIVITY TIMELINE  (spec §6b)
+  // ===========================
+  function fmtMMSS(s) {
+    s = Math.max(0, Math.round(s || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function renderActivityTimeline(events, durationS) {
+    const card  = document.getElementById('activity-timeline-card');
+    const track = document.getElementById('activity-timeline');
+    if (!events.length) { card.style.display = 'none'; return; }
+
+    // Fall back to the last event's end time if the backend didn't report a
+    // video duration (e.g. results loaded from an older saved run).
+    const dur = durationS > 0 ? durationS : Math.max(...events.map(e => e.end_ts), 1);
+
+    document.getElementById('timeline-duration').textContent = `total ${fmtMMSS(dur)}`;
+    document.getElementById('timeline-end-label').textContent = fmtMMSS(dur);
+
+    track.innerHTML = events.map((ev, i) => {
+      const visible = matchesEventFilters(ev);
+      const leftPct  = Math.min(99.5, (ev.start_ts / dur) * 100);
+      const widthPct = Math.max(0.6, ((ev.end_ts - ev.start_ts) / dur) * 100);
+      return `<div onclick="selectEvent(${i})" title="${ev.risk_level} · ${ev.vlm_verdict} · ${ev.start_ts.toFixed(1)}s-${ev.end_ts.toFixed(1)}s"
+        style="position:absolute; top:2px; bottom:2px; left:${leftPct}%; width:${widthPct}%;
+               min-width:3px; background:${riskColor(ev.risk_level)};
+               opacity:${visible ? 0.95 : 0.15}; border-radius:2px; cursor:pointer;
+               transition:opacity .15s;"></div>`;
+    }).join('');
+    card.style.display = 'block';
+  }
+
+  function selectEvent(idx) {
+    if (idx < 0 || idx >= currentEvents.length) return;
+
+    // Deselect old
+    const old = document.getElementById(`event-item-${selectedEventIdx}`);
+    if (old) old.classList.remove('selected');
+
+    selectedEventIdx = idx;
+    selectedKeyframeIdx = 0;
+
+    const item = document.getElementById(`event-item-${idx}`);
+    if (item) { item.classList.add('selected'); item.scrollIntoView({ block: 'nearest' }); }
+
+    const ev = currentEvents[idx];
+    showFrameViewer(ev, idx);
+  }
+
+  async function showFrameViewer(ev, evIdx) {
+    document.getElementById('frame-viewer').style.display = 'block';
+
+    const dets = ev.detections || [];
+
+    // Phone detections only (above any confidence — backend already filtered low-conf)
+    const isPhone = d => {
+      const c = (d.class_name || d.class || '').toLowerCase();
+      return c.includes('phone') || c.includes('cell') || c.includes('mobile') || c.includes('smartphone');
+    };
+    const phoneDets = dets.filter(isPhone);
+
+    // Build frame list: ONLY frames that have a phone detection
+    // If no phone frames exist fall back to all sampled frames then keyframes
+    let phoneFrames = [];
+    if (phoneDets.length > 0) {
+      const phoneFrameSet = new Set(phoneDets.map(d => d.frame_idx).filter(f => f != null));
+      phoneFrames = Array.from(phoneFrameSet).sort((a,b) => a - b);
+    }
+
+    // Pick the best starting frame = highest phone confidence
+    let bestFrame = (ev.keyframes || [])[0] || ev.start_frame || 0;
+    if (phoneDets.length > 0) {
+      const best = phoneDets.reduce((a,b) => (b.confidence||0) > (a.confidence||0) ? b : a, phoneDets[0]);
+      if (best && best.frame_idx != null) bestFrame = best.frame_idx;
+    }
+
+    // Store frame list for scrubber — phone-only if we have them, else all sampled + keyframes
+    if (phoneFrames.length > 0) {
+      window._currentFrameList = phoneFrames;
+      window._currentFrameIsPhone = true;
+    } else {
+      // Fallback: all sampled frames + keyframes
+      const allSet = new Set(dets.map(d => d.frame_idx).filter(f => f != null));
+      (ev.keyframes || []).forEach(f => allSet.add(f));
+      window._currentFrameList = Array.from(allSet).sort((a,b) => a-b);
+      if (!window._currentFrameList.length) window._currentFrameList = [ev.start_frame || 0];
+      window._currentFrameIsPhone = false;
+      bestFrame = (ev.keyframes || [])[0] || ev.start_frame || 0;
+    }
+
+    selectedKeyframeIdx = Math.max(0, window._currentFrameList.indexOf(bestFrame));
+    // Store phone frame set for label colouring
+    window._phoneFrameSet = new Set(phoneFrames);
+    await loadFrame(evIdx, bestFrame);
+
+    const vd  = ev.vlm_verdict     || 'unclear';
+    const vc  = ev.vlm_confidence  || 0;
+    const ve  = ev.vlm_explanation || '';
+    const vm  = ev.vlm_model       || '';
+    const vs  = ev.vlm_scene_summary    || '';
+    const vfc = ev.vlm_frame_captions   || [];
+    const boost = ev.agreement_boost    || 0;
+    const gate  = ev.confidence_gate    || '';
+    const pose  = ev.pose_talking_signal  || 0;
+    const fform = ev.f_formation_signal   || 0;
+    const talkCorrob = !!ev.talking_corroboration;
+
+    document.getElementById('verdict-card').style.display = 'block';
+    const badge = document.getElementById('verdict-badge');
+    badge.textContent = verdictLabel(vd);
+    badge.className = `verdict-badge verdict-${vd}`;
+    document.getElementById('conf-bar').style.width = `${(vc * 100).toFixed(0)}%`;
+    document.getElementById('conf-label').textContent = `Confidence: ${(vc * 100).toFixed(0)}%`;
+    document.getElementById('verdict-expl').textContent = ve || '—';
+    document.getElementById('verdict-model').textContent = `Model: ${vm || 'none'}`;
+
+    // LAVAD scene summary
+    let summaryEl = document.getElementById('verdict-summary');
+    if (!summaryEl) {
+      summaryEl = document.createElement('div');
+      summaryEl.id = 'verdict-summary';
+      summaryEl.style.cssText = 'margin-top:10px;font-size:11px;color:var(--text-muted);line-height:1.5;';
+      document.getElementById('verdict-expl').parentNode.appendChild(summaryEl);
+    }
+    if (vs) {
+      summaryEl.innerHTML = `<strong style="color:var(--accent2)">Scene summary (LAVAD):</strong><br>${vs}`;
+    } else {
+      summaryEl.innerHTML = '';
+    }
+
+    // Frame captions
+    let captionsEl = document.getElementById('verdict-captions');
+    if (!captionsEl) {
+      captionsEl = document.createElement('div');
+      captionsEl.id = 'verdict-captions';
+      captionsEl.style.cssText = 'margin-top:8px;font-size:10px;color:var(--text-muted);';
+      document.getElementById('verdict-expl').parentNode.appendChild(captionsEl);
+    }
+    if (vfc.length) {
+      captionsEl.innerHTML = `<strong style="color:var(--accent2)">Frame captions:</strong><br>` +
+        vfc.map((c, i) => `<span style="opacity:0.7">F${i+1}:</span> ${c}`).join('<br>');
+    } else {
+      captionsEl.innerHTML = '';
+    }
+
+    // Signals row (L2b/L2c signals)
+    let signalsEl = document.getElementById('verdict-signals');
+    if (!signalsEl) {
+      signalsEl = document.createElement('div');
+      signalsEl.id = 'verdict-signals';
+      signalsEl.style.cssText = 'margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;font-size:10px;';
+      document.getElementById('verdict-expl').parentNode.appendChild(signalsEl);
+    }
+    const pill = (label, val, warn) =>
+      `<span style="padding:2px 6px;border-radius:4px;background:${warn ? 'rgba(249,115,22,0.15)' : 'rgba(99,102,241,0.15)'};
+       color:${warn ? 'var(--medium)' : 'var(--accent2)'}">${label}: ${val}</span>`;
+    signalsEl.innerHTML =
+      pill('pose', (pose*100).toFixed(0)+'%', pose > 0.3) +
+      pill('2-person facing', (fform*100).toFixed(0)+'%', fform >= 0.5) +
+      (talkCorrob ? pill('talking corroborated', 'VLM + pose agree', true) : '') +
+      pill('boost', boost >= 0 ? '+'+boost.toFixed(2) : boost.toFixed(2), boost > 0) +
+      pill('gate', gate, gate === 'ambiguous');
+
+    // ── Attribution / Evidence Chain ────────────────────────────────
+    let attrEl = document.getElementById('verdict-attribution');
+    if (!attrEl) {
+      attrEl = document.createElement('div');
+      attrEl.id = 'verdict-attribution';
+      document.getElementById('verdict-expl').parentNode.appendChild(attrEl);
+    }
+
+    const motionPct  = ((ev.motion_score || 0) * 100).toFixed(0);
+    const detConf    = ((ev.detection_confidence || 0) * 100).toFixed(0);
+    const vlmConf    = ((ev.vlm_confidence || 0) * 100).toFixed(0);
+    const fusionScr  = ((ev.activity_score || 0) * 100).toFixed(0);
+    const detClasses = (ev.detected_classes || []).join(', ') || 'none';
+    const detModel   = ev.detector_used || 'unknown';
+    const vlmMod     = ev.vlm_model || 'none';
+    const gateColor  = gate === 'clear_positive' ? 'var(--none)' : gate === 'ambiguous' ? 'var(--medium)' : gate === 'clear_negative' ? 'var(--text-muted)' : 'var(--accent3)';
+
+    const layerRow = (icon, name, model, score, detail, scoreColor) => `
+      <div style="display:flex;align-items:flex-start;gap:8px;padding:6px 8px;background:rgba(255,255,255,0.03);border-radius:6px;">
+        <div style="font-size:16px;flex-shrink:0;margin-top:1px">${icon}</div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:600;color:var(--text-pri)">${name}</span>
+            <span style="font-size:12px;font-weight:700;color:${scoreColor}">${score}</span>
+          </div>
+          <div style="font-size:10px;color:var(--accent3);font-family:'JetBrains Mono',monospace;margin-bottom:2px">${model}</div>
+          <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${detail}</div>
+        </div>
+      </div>`;
+
+    attrEl.innerHTML = `
+      <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:10px;font-weight:700;color:var(--accent2);letter-spacing:1px;margin-bottom:8px;">🔍 EVIDENCE CHAIN — HOW WE GOT HERE</div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          ${layerRow('🏃', 'L1 · Motion Analysis', 'Farneback Optical Flow', motionPct+'%',
+            `Peak motion score from optical flow diff`, motionPct > 50 ? 'var(--medium)' : 'var(--text-sec)')}
+          ${layerRow('🔍', 'L2 · Object Detection', detModel,  detConf+'% max conf',
+            `Detected: ${detClasses}`, detConf > 50 ? 'var(--medium)' : 'var(--text-sec)')}
+          ${layerRow('🤖', 'L3 · VLM Verification', vlmMod, vlmConf+'% confidence',
+            `Verdict: ${verdictLabel(vd)} — ${(ve||'').substring(0,80)}${ve && ve.length>80?'…':''}`,
+            vd === 'phone_use' || vd === 'chit_use' ? 'var(--high)' : vd === 'false_positive' ? 'var(--none)' : 'var(--medium)')}
+          ${layerRow('⚖️', 'L4 · Fusion Score', 'Weighted: motion×0.15 + det×0.35 + vlm×0.35 + pose×0.15',
+            fusionScr+'% → '+ev.risk_level,
+            `Boost: ${boost>0?'+':''}${boost.toFixed(2)} | Gate: ${gate}`,
+            fusionScr > 70 ? 'var(--high)' : fusionScr > 40 ? 'var(--medium)' : 'var(--none)')}
+        </div>
+        <div style="margin-top:8px;padding:6px 8px;background:rgba(91,140,255,0.06);border-radius:6px;font-size:10px;color:var(--text-muted);">
+          💡 <b style="color:var(--text-sec)">Why this risk level?</b>
+          ${fusionScr > 70 ? 'Multiple signals agree: motion + detection + VLM all flag suspicious activity.' :
+            fusionScr > 40 ? 'Some signals are ambiguous. VLM or detection confidence is moderate.' :
+            'Low signal agreement. Likely a false positive — motion without confirmed suspicious object.'}
+        </div>
+      </div>`;
+  }
+
+  async function loadFrame(evIdx, frameIdx) {
+    if (!currentJobId) return;
+    try {
+      const r = await fetch(`${API}/api/frame/${currentJobId}/${evIdx}/${frameIdx}`);
+      const data = await r.json();
+      const img = document.getElementById('frame-img');
+      img.src = `data:image/jpeg;base64,${data.frame_b64}`;
+
+      const frames   = window._currentFrameList || [];
+      const pos      = frames.indexOf(frameIdx);
+      const total    = frames.length;
+      const posLabel = total > 1 ? ` (${pos+1}/${total})` : '';
+      // Use real timestamp from backend (computed from actual video FPS)
+      const tsSec    = data.timestamp_s != null ? data.timestamp_s.toFixed(1)
+                       : (frameIdx / (data.actual_fps || 27.0)).toFixed(1);
+      const isPhone  = window._currentFrameIsPhone ||
+                       (window._phoneFrameSet && window._phoneFrameSet.has(frameIdx));
+      const icon     = isPhone ? '📱 Phone detected' : '👤 No phone';
+      const labelEl  = document.getElementById('frame-label');
+      labelEl.textContent = `${icon}  ·  Frame ${frameIdx}  ·  t=${tsSec}s${posLabel}`;
+      labelEl.style.color = isPhone ? '#ff4d6d' : 'var(--text-muted)';
+    } catch (e) {
+      document.getElementById('frame-label').textContent = 'Frame unavailable';
+    }
+  }
+
+  function prevKeyframe() {
+    if (selectedEventIdx < 0) return;
+    const frames = window._currentFrameList || [];
+    if (!frames.length) return;
+    selectedKeyframeIdx = Math.max(0, selectedKeyframeIdx - 1);
+    loadFrame(selectedEventIdx, frames[selectedKeyframeIdx]);
+  }
+
+  function nextKeyframe() {
+    if (selectedEventIdx < 0) return;
+    const frames = window._currentFrameList || [];
+    if (!frames.length) return;
+    selectedKeyframeIdx = Math.min(frames.length - 1, selectedKeyframeIdx + 1);
+    loadFrame(selectedEventIdx, frames[selectedKeyframeIdx]);
+  }
+
+  // ===========================
+  // TABS
+  // ===========================
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      const tabs = ['frame', 'verdict', 'compare'];
+      t.className = 'tab' + (tabs[i] === tab ? ' active' : '');
+    });
+    document.getElementById('tab-frame').style.display   = tab === 'frame'   ? 'block' : 'none';
+    document.getElementById('tab-verdict').style.display = tab === 'verdict' ? 'block' : 'none';
+    document.getElementById('tab-compare').style.display = tab === 'compare' ? 'block' : 'none';
+  }
+
+  // ===========================
+  // COMPARE TABLE
+
+  // ===========================
+  // SYSTEM TEST
+  // ===========================
+  async function runSystemTest() {
+    const overlay = document.getElementById('sysTest-overlay');
+    overlay.style.display = 'block';
+    // Close other overlays
+    document.getElementById('past-runs-overlay').style.display = 'none';
+    document.getElementById('autorun-overlay').style.display = 'none';
+
+    const btn = document.getElementById('btn-run-sysTest');
+    btn.textContent = '⏳ Running…';
+    btn.disabled = true;
+
+    const container = document.getElementById('sysTest-results');
+    container.innerHTML = '<div style="font-size:11px;color:var(--text-muted)">Running diagnostics…</div>';
+
+    const testCard = (icon, name, status, detail, extra='') => {
+      const ok = status === 'pass';
+      const warn = status === 'warn';
+      const color = ok ? 'var(--none)' : warn ? 'var(--medium)' : 'var(--high)';
+      const bg    = ok ? 'rgba(34,197,94,0.07)' : warn ? 'rgba(249,115,22,0.07)' : 'rgba(255,77,109,0.07)';
+      const badge = ok ? '✅ PASS' : warn ? '⚠️ WARN' : '❌ FAIL';
+      return `<div style="padding:8px 10px;background:${bg};border:1px solid ${color}33;border-radius:7px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+          <span style="font-size:11px;font-weight:600;color:var(--text-pri)">${icon} ${name}</span>
+          <span style="font-size:10px;font-weight:700;color:${color}">${badge}</span>
+        </div>
+        <div style="font-size:10px;color:var(--text-muted)">${detail}</div>
+        ${extra ? `<div style="font-size:9px;color:var(--accent3);margin-top:2px;font-family:'JetBrains Mono',monospace">${extra}</div>` : ''}
+      </div>`;
+    };
+
+    try {
+      const r = await fetch(`${API}/api/system_test`);
+      const data = await r.json();
+      const tests = data.tests || [];
+      container.innerHTML = tests.map(t =>
+        testCard(t.icon || '🔧', t.name, t.status, t.detail, t.extra || '')
+      ).join('');
+
+      const passed = tests.filter(t => t.status === 'pass').length;
+      const failed = tests.filter(t => t.status === 'fail').length;
+      const warned = tests.filter(t => t.status === 'warn').length;
+      container.innerHTML += `<div style="margin-top:8px;padding:8px;background:rgba(99,102,241,0.08);border-radius:6px;font-size:11px;">
+        ${passed}/${tests.length} passed · ${warned} warnings · ${failed} failures
+        ${failed > 0 ? '<br><span style="color:var(--high)">Fix failures before running pipeline.</span>' : ''}
+        ${failed === 0 && warned === 0 ? '<br><span style="color:var(--none)">System fully operational ✓</span>' : ''}
+      </div>`;
+    } catch (e) {
+      container.innerHTML = testCard('🔌', 'Backend Connection', 'fail',
+        'Cannot reach backend. Make sure python backend/app.py is running.', `Error: ${e.message}`);
+    }
+
+    btn.textContent = '▶ Run All Tests';
+    btn.disabled = false;
+  }
+
+  // ===========================
+  // QUICK CONFIGS
+  // ===========================
+  function applyQuickConfig(n) {
+    const cfgs = [
+      // 0: Best Accuracy — yolov8s: proven COCO cell phone class, no binding failures
+      { dets: ['yolov8s'], trks: ['bytetrack'], flows: ['farneback'] },
+      // 1: Fast Run
+      { dets: ['yolo11'], trks: ['bytetrack'], flows: ['farneback'] },
+      // 2: All Detectors — compare yolov8s vs yolo11
+      { dets: ['yolov8s', 'yolo11'], trks: ['bytetrack'], flows: ['farneback'] },
+      // 3: Tracker Compare
+      { dets: ['yolov8s'], trks: ['bytetrack', 'botsort'], flows: ['farneback'] },
+      // 4: Full Grid
+      { dets: ['yolov8s', 'yolo11'], trks: ['bytetrack', 'botsort'], flows: ['farneback'] },
+    ];
+    const cfg = cfgs[n];
+    if (!cfg) return;
+    // Detectors
+    ['yoloe26','yolo11'].forEach(d => {
+      const el = document.getElementById(`ar-det-${d}`);
+      if (el) el.checked = cfg.dets.includes(d);
+    });
+    // Trackers
+    ['bytetrack','botsort'].forEach(t => {
+      const el = document.getElementById(`ar-trk-${t}`);
+      if (el) el.checked = cfg.trks.includes(t);
+    });
+    // Flows
+    ['farneback','raft'].forEach(f => {
+      const el = document.getElementById(`ar-flow-${f}`);
+      if (el) el.checked = cfg.flows.includes(f);
+    });
+    updateAutoRunEstimate();
+    toast(`✅ Config applied: ${['Best Accuracy','Fast Run','All Detectors','Tracker Compare','Full Grid'][n]}`, 2000);
+  }
+
+  // ===========================
+  function renderCompareTable() {
+    const container = document.getElementById('compare-container');
+    if (!runHistory.length) return;
+    container.innerHTML = `<table id="compare-table" style="display:table">
+      <thead>
+        <tr>
+          <th>Time</th><th>Detector</th><th>VLM</th>
+          <th>Events</th><th>HIGH</th><th>MED</th><th>Elapsed</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${runHistory.map(r => `<tr>
+          <td>${r.timestamp}</td>
+          <td>${r.detector}</td>
+          <td>${r.vlm}</td>
+          <td>${r.total}</td>
+          <td style="color:var(--high)">${r.high}</td>
+          <td style="color:var(--medium)">${r.medium}</td>
+          <td>${r.elapsed}s</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  }
+
+
+  // ===========================
+  // HEATMAP
+  // ===========================
+  async function loadHeatmap() {
+    const videoSel = document.getElementById('sel-video');
+    const videoName = videoSel.options[videoSel.selectedIndex]?.text?.split(' (')[0];
+    if (!videoName) { toast('⚠️ Select a video first', 2000); return; }
+
+    toast('🌡️ Generating heatmap…', 2000);
+    try {
+      const r = await fetch(`${API}/api/heatmap/${encodeURIComponent(videoName)}`);
+      const data = await r.json();
+      // fetch() does NOT throw on 4xx/5xx — a failed lookup used to render a
+      // broken image with zero feedback. Surface the real error instead.
+      if (!r.ok) {
+        throw new Error(data.detail || `HTTP ${r.status}`);
+      }
+      if (!data.heatmap_b64) {
+        throw new Error('Server returned no heatmap data');
+      }
+      const card = document.getElementById('heatmap-card');
+      const img  = document.getElementById('heatmap-img');
+      img.src = `data:image/png;base64,${data.heatmap_b64}`;
+      img.style.display = 'block';
+      card.style.display = 'block';
+      toast('✅ Heatmap ready', 1500);
+    } catch (e) {
+      toast(`❌ Heatmap failed: ${e.message}`, 4000);
+    }
+  }
+
+  // ===========================
+  // PROGRESS & LOG
+  // ===========================
+  function updateProgress(pct, msg) {
+    document.getElementById('progress-fill').style.width = `${pct}%`;
+    document.getElementById('progress-pct').textContent = `${Math.round(pct)}%`;
+    document.getElementById('progress-msg').textContent = msg;
+  }
+
+  function resetProgress() {
+    updateProgress(0, 'Initialising pipeline…');
+  }
+
+  const logEl = () => document.getElementById('log-container');
+
+  function log(msg, cls = '') {
+    const div = document.createElement('div');
+    div.className = `log-line${cls ? ' ' + cls : ''}`;
+    div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    logEl().appendChild(div);
+    logEl().scrollTop = logEl().scrollHeight;
+  }
+
+  function clearLog() {
+    logEl().innerHTML = '';
+  }
+
+  // ===========================
+  // BUTTON STATE
+  // ===========================
+  function resetButton() {
+    const btn = document.getElementById('btn-run');
+    btn.disabled = false;
+    document.getElementById('btn-icon').textContent = '▶';
+    document.getElementById('btn-label').textContent = 'Run Pipeline';
+  }
+
+  // ===========================
+  // TOAST
+  // ===========================
+  let toastTimer;
+  function toast(msg, duration = 3000) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), duration);
+  }
+
+  // ===========================
+  // HELPERS
+  // ===========================
+  function verdictEmoji(v) {
+    const map = { phone_use:'📱', chit_use:'📄', seat_exchange:'🔄', talking:'💬', false_positive:'✅', unclear:'❓' };
+    return map[v] || '❓';
+  }
+
+  function verdictLabel(v) {
+    const map = { phone_use:'📱 Phone Use', chit_use:'📄 Chit Use', seat_exchange:'🔄 Seat Exchange',
+                  talking:'💬 Talking', false_positive:'✅ False Positive', unclear:'❓ Unclear' };
+    return map[v] || v;
+  }
+
+  function riskColor(r) {
+    const map = { HIGH:'var(--high)', MEDIUM:'var(--medium)', LOW:'var(--low)', NONE:'var(--none)' };
+    return map[r] || 'var(--accent)';
+  }
+
+  // ===========================
+  // AUTO-RUN ENGINE
+  // ===========================
+  let autoRunActive = false;
+
+  function arLog(msg) {
+    const box = document.getElementById('autorun-log');
+    box.style.display = 'block';
+    box.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function startAutoRun() {
+    if (autoRunActive) { arLog('⚠️ Already running — wait for completion.'); return; }
+
+    // Collect selections
+    const videos = [...document.querySelectorAll('.ar-video-cb:checked')].map(el => el.value);
+    const dets   = ['yoloe26','yolo11'].filter(d => document.getElementById(`ar-det-${d}`)?.checked);
+    const trks   = ['bytetrack','botsort'].filter(t => document.getElementById(`ar-trk-${t}`)?.checked);
+    const flows  = ['farneback','raft'].filter(f => document.getElementById(`ar-flow-${f}`)?.checked);
+    const vlm    = document.getElementById('ar-vlm').value;
+    const lmUrl  = document.getElementById('inp-lm-url')?.value || 'http://localhost:1235/v1';
+
+    if (!videos.length) { arLog('❌ No videos selected.'); return; }
+    const activeDets  = dets.length  ? dets  : ['yoloe26'];
+    const activeTrks  = trks.length  ? trks  : ['bytetrack'];
+    const activeFlows = flows.length ? flows : ['farneback'];
+
+    // Build full combination list
+    const combos = [];
+    for (const v of videos)
+      for (const d of activeDets)
+        for (const t of activeTrks)
+          for (const fl of activeFlows)
+            combos.push({ video_path: v, detector: d, tracker: t, flow_backend: fl,
+                          vlm_model: vlm, lm_studio_url: lmUrl });
+
+    autoRunActive = true;
+    document.getElementById('btn-start-autorun').textContent = '⏸ Running…';
+    document.getElementById('btn-start-autorun').disabled = true;
+    arLog(`▶ Starting ${combos.length} run(s)…`);
+
+    let done = 0;
+    for (const combo of combos) {
+      const vname = combo.video_path.split(/[/\\]/).pop();
+      arLog(`[${done+1}/${combos.length}] ${vname} | ${combo.detector} | ${combo.tracker} | ${combo.flow_backend}`);
+
+      try {
+        const payload = {
+          ...combo,
+          frame_skip: 4,
+          event_open_th: 0.015,
+          event_close_th: 0.006,
+          conf_threshold: 0.25,
+          frame_sample_rate: 3,
+          w_motion: 0.15, w_detection: 0.35, w_vlm: 0.35,
+          enable_pose: true, lavad_mode: true, device: 'cuda',
+        };
+
+        const r = await fetch(`${API}/api/run`, {
+          method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+        });
+        if (!r.ok) { arLog(`  ✗ Failed to start: HTTP ${r.status}`); done++; continue; }
+        const { job_id } = await r.json();
+        arLog(`  Job ${job_id} started — waiting…`);
+
+        // Poll until done
+        let jobDone = false;
+        while (!jobDone) {
+          await new Promise(res => setTimeout(res, 8000));
+          try {
+            const jr = await fetch(`${API}/api/results/${job_id}`);
+            const jd = await jr.json();
+            if (jd.status === 'done') {
+              const ev = jd.scored_events?.length || 0;
+              const hi = jd.summary?.by_risk_level?.HIGH || 0;
+              arLog(`  ✅ Done — ${ev} events, ${hi} HIGH risk`);
+              jobDone = true;
+            } else if (jd.status === 'error') {
+              arLog(`  ✗ Error: ${jd.error}`);
+              jobDone = true;
+            } else {
+              arLog(`  … ${jd.progress || 0}% — ${jd.message || ''}`);
+            }
+          } catch { await new Promise(res => setTimeout(res, 3000)); }
+        }
+      } catch (e) {
+        arLog(`  ✗ Exception: ${e.message}`);
+      }
+      done++;
+    }
+
+    autoRunActive = false;
+    document.getElementById('btn-start-autorun').textContent = '▶ Start Auto-Run';
+    document.getElementById('btn-start-autorun').disabled = false;
+    arLog(`🏁 Auto-run complete — ${done} run(s) finished. Open Past Runs to review.`);
+    // Refresh past runs list
+    loadPastRuns(false);
+  }
+
+
+  // ===========================
+  // TAB SWITCHING
+  // ===========================
+  function switchTab(name) {
+    ['frame','verdict','compare','past'].forEach(t => {
+      const el = document.getElementById(`tab-${t}`);
+      if (el) el.style.display = t === name ? '' : 'none';
+    });
+    // Highlight active tab
+    document.querySelectorAll('#frame-viewer .tab').forEach((tab, i) => {
+      const names = ['frame','verdict','past'];
+      tab.classList.toggle('active', names[i] === name);
+    });
+  }
+
+  // ===========================
+  // PAST RUNS BROWSER
+  // ===========================
+  async function loadPastRuns(switchToTab = true) {
+    if (switchToTab) switchTab('past');
+    const container = document.getElementById('past-runs-list');
+    if (!container) return;
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-text">Loading past runs…</div></div>';
+
+    try {
+      const r = await fetch(`${API}/api/saved-runs`);
+      const data = await r.json();
+      const runs = data.results || [];
+
+      if (!runs.length) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">No saved runs yet. Run the pipeline to get started.</div></div>';
+        return;
+      }
+
+      container.innerHTML = runs.map((run, i) => {
+        const highCount   = run.high_risk || 0;
+        const medCount    = run.medium_risk || 0;
+        const total       = run.total_events || 0;
+        const topScore    = run.top_score ? run.top_score.toFixed(3) : '—';
+        const verdicts    = Object.entries(run.by_verdict || {})
+                              .map(([v,c]) => `<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:rgba(99,102,241,0.15);color:var(--accent2);white-space:nowrap">${verdictEmoji(v)} ${v.replace('_',' ')} ×${c}</span>`)
+                              .join('');
+        const riskBadge   = highCount > 0
+          ? `<span style="color:var(--high);font-weight:700">🔴 ${highCount} HIGH</span>`
+          : medCount > 0
+          ? `<span style="color:var(--medium);font-weight:600">🟡 ${medCount} MED</span>`
+          : `<span style="color:var(--none)">✅ Clean</span>`;
+
+        return `
+          <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:12px;font-weight:600;color:var(--text-pri);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                  📹 ${run.video || run.filename}
+                </div>
+                <div style="font-size:10px;color:var(--text-muted);display:flex;gap:8px;flex-wrap:wrap">
+                  <code style="color:var(--accent3)">${run.job_id}</code>
+                  <span>${run.detector || '—'}</span>
+                  <span>${(run.vlm_model || '—').replace('-instruct','')}</span>
+                </div>
+              </div>
+              <button class="btn-sm" onclick="reviewPastRun('${run.job_id}')"
+                style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;font-size:10px;padding:4px 10px;border-radius:6px;white-space:nowrap;cursor:pointer;flex-shrink:0;">
+                🔍 Review
+              </button>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-size:11px;color:var(--text-sec)"><b>${total}</b> events</span>
+              ${riskBadge}
+              <span style="font-size:11px;color:var(--text-muted)">top: <b>${topScore}</b></span>
+              <span style="font-size:10px;color:var(--text-muted)">${run.size_kb}KB</span>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">${verdicts}</div>
+          </div>`;
+      }).join('');
+
+    } catch (e) {
+      container.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-text">Could not load past runs: ${e.message}</div></div>`;
+    }
+  }
+
+  async function reviewPastRun(jobId) {
+    toast(`⏳ Loading run ${jobId}…`, 2000);
+
+    try {
+      // Step 1: ensure the run is loaded into server memory
+      await fetch(`${API}/api/results/load/${jobId}`);
+
+      // Step 2: fetch its full data
+      const r = await fetch(`${API}/api/results/${jobId}`);
+      const data = await r.json();
+
+      if (!data || data.status === 'error') {
+        toast(`❌ Could not load run ${jobId}`, 4000);
+        return;
+      }
+
+      // Step 3: restore into the live view exactly like a fresh run
+      const scored = data.scored_events || [];
+      currentJobId = jobId;
+      currentEvents = scored;
+      selectedEventIdx = -1;
+
+      // Show summary stats
+      const summary = data.summary || {};
+      const byRisk  = summary.by_risk_level || {};
+      document.getElementById('stat-events').textContent  = summary.total_events || scored.length;
+      document.getElementById('stat-high').textContent    = byRisk.HIGH || 0;
+      document.getElementById('stat-medium').textContent  = byRisk.MEDIUM || 0;
+      document.getElementById('stat-elapsed').textContent = `saved`;
+      document.getElementById('stats-card').style.display = 'block';
+
+      window.lastVideoDurationS = summary.video_duration_s || 0;
+      document.getElementById('events-filter-bar').style.display = scored.length ? 'flex' : 'none';
+      renderEvents(scored);
+      renderActivityTimeline(scored, window.lastVideoDurationS);
+
+      // Show video info in log
+      const videoName = (data.video_path || '').split(/[/\\]/).pop();
+      const cfg = data.config || {};
+      log(`📂 Loaded past run: ${videoName} | ${cfg.detector || ''} | ${cfg.vlm_model || ''}`, 'done');
+
+      // Switch to frame view so events are usable
+      document.getElementById('frame-viewer').style.display = 'block';
+      switchTab('frame');
+
+      if (scored.length > 0) {
+        selectEvent(0);
+        toast(`✅ Loaded ${scored.length} events from past run`, 3000);
+      } else {
+        toast(`ℹ️ Past run loaded — no events detected`, 3000);
+      }
+
+    } catch (e) {
+      toast(`❌ Load failed: ${e.message}`, 4000);
+    }
+  }
+
+
+  // ═══════════════════════════════════════════════════════
+  // MODEL TESTER
+  // ═══════════════════════════════════════════════════════
+
+  let _mtDetFile  = null;
+  let _mtPoseFile = null;
+
+  function toggleModelTester() {
+    const ov = document.getElementById('modtest-overlay');
+    ov.style.display = ov.style.display === 'none' ? 'block' : 'none';
+  }
+
+  // Drag-and-drop handler
+  function handleDrop(ev, mode) {
+    ev.preventDefault();
+    const drop = document.getElementById(`mt-${mode}-drop`);
+    drop.style.borderColor = 'var(--border)';
+    const f = ev.dataTransfer.files[0];
+    if (!f || !f.type.startsWith('image/')) { toast('⚠️ Please drop an image file', 2000); return; }
+    if (mode === 'det')  { _mtDetFile  = f; _activateDetBtn(f);  }
+    if (mode === 'pose') { _mtPoseFile = f; _activatePoseBtn(f); }
+  }
+
+  // File input change
+  function previewAndTest(mode) {
+    const inp = document.getElementById(`mt-${mode}-file`);
+    const f   = inp.files[0];
+    if (!f) return;
+    if (mode === 'det')  { _mtDetFile  = f; _activateDetBtn(f);  }
+    if (mode === 'pose') { _mtPoseFile = f; _activatePoseBtn(f); }
+  }
+
+  function _activateDetBtn(f) {
+    // Show thumbnail in drop zone
+    const reader = new FileReader();
+    reader.onload = e => {
+      const drop = document.getElementById('mt-det-drop');
+      drop.innerHTML = `<img src="${e.target.result}" style="max-height:140px;border-radius:6px;margin-bottom:6px;"><div style="font-size:10px;color:var(--text-muted);">${f.name}</div>`;
+    };
+    reader.readAsDataURL(f);
+    const btn = document.getElementById('mt-det-btn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+  }
+
+  function _activatePoseBtn(f) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const drop = document.getElementById('mt-pose-drop');
+      drop.innerHTML = `<img src="${e.target.result}" style="max-height:140px;border-radius:6px;margin-bottom:6px;"><div style="font-size:10px;color:var(--text-muted);">${f.name}</div>`;
+    };
+    reader.readAsDataURL(f);
+    const btn = document.getElementById('mt-pose-btn');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+  }
+
+  async function runDetectionTest() {
+    if (!_mtDetFile) { toast('⚠️ Upload an image first', 2000); return; }
+
+    const btn = document.getElementById('mt-det-btn');
+    btn.disabled = true; btn.textContent = 'Running…';
+    document.getElementById('mt-det-spinner').style.display = 'block';
+    document.getElementById('mt-det-result').style.display  = 'none';
+
+    const detector = document.getElementById('mt-detector').value;
+    const conf     = parseFloat(document.getElementById('mt-conf').value) || 0.25;
+
+    const fd = new FormData();
+    fd.append('file', _mtDetFile);
+    fd.append('detector', detector);
+    fd.append('conf', conf);
+
+    try {
+      const r    = await fetch(`${API}/api/test-detection`, { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+
+      // Show result image
+      document.getElementById('mt-det-img').src = `data:image/jpeg;base64,${data.image_b64}`;
+      document.getElementById('mt-det-spinner').style.display = 'none';
+      document.getElementById('mt-det-result').style.display  = 'block';
+
+      // Stats pills
+      const phoneCount  = data.phones?.length || 0;
+      const chitCount   = data.chits?.length  || 0;
+      const personCount = data.persons?.length || 0;
+      const total       = data.total || 0;
+      const phoneCol    = phoneCount > 0 ? '#ff4d6d' : 'var(--text-muted)';
+      const chitCol     = chitCount  > 0 ? '#fb923c' : 'var(--text-muted)';
+      document.getElementById('mt-det-stats').innerHTML = `
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(255,77,109,0.15);color:${phoneCol};border:1px solid rgba(255,77,109,0.3);">
+          📱 ${phoneCount} phone${phoneCount!==1?'s':''}
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(251,146,60,0.15);color:${chitCol};border:1px solid rgba(251,146,60,0.3);">
+          📄 ${chitCount} chit/book${chitCount!==1?'s':''}
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(0,210,0,0.12);color:#4ade80;border:1px solid rgba(0,210,0,0.25);">
+          👤 ${personCount} person${personCount!==1?'s':''}
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(91,140,255,0.12);color:var(--accent);border:1px solid var(--border);">
+          📦 ${total} total
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(255,255,255,0.05);color:var(--text-muted);border:1px solid var(--border);">
+          🔍 ${data.model}
+        </span>`;
+
+      // Detection table — colour per kind
+      const KIND_COL = {
+        phone:  '#ff4d6d',  // red
+        chit:   '#fb923c',  // orange
+        paper:  '#fbbf24',  // yellow (book)
+        person: '#4ade80',  // green
+        other:  '#38bdf8',  // cyan
+      };
+      const rows = (data.detections || []).map(d => {
+        const kindCol = KIND_COL[d.kind] || 'var(--accent3)';
+        const pct = Math.round(d.conf * 100);
+        const bar = `<div style="height:3px;background:rgba(255,255,255,0.05);border-radius:2px;margin-top:2px;"><div style="height:100%;width:${pct}%;background:${kindCol};border-radius:2px;"></div></div>`;
+        const kindBadge = `<span style="font-size:9px;padding:1px 5px;border-radius:4px;background:${kindCol}22;color:${kindCol};margin-left:4px;">${d.kind}</span>`;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.03);">
+          <span style="color:${kindCol};font-weight:600;">${d.class}${kindBadge}</span>
+          <span style="color:var(--text-muted);">${pct}%${bar}</span>
+          <span style="color:var(--text-muted);font-size:10px;">[${d.bbox.map(v=>Math.round(v)).join(',')}]</span>
+        </div>`;
+      }).join('');
+      document.getElementById('mt-det-list').innerHTML = rows ||
+        `<div style="color:var(--text-muted);text-align:center;padding:10px;">No detections — try lowering confidence threshold</div>`;
+
+      toast(`✅ Detection done: ${phoneCount} phone(s), ${chitCount} chit(s), ${personCount} person(s)`, 3000);
+    } catch(e) {
+      document.getElementById('mt-det-spinner').style.display = 'none';
+      toast(`❌ Detection failed: ${e.message}`, 4000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Run Detection Test';
+    }
+  }
+
+  async function runPoseTest() {
+    if (!_mtPoseFile) { toast('⚠️ Upload an image first', 2000); return; }
+
+    const btn = document.getElementById('mt-pose-btn');
+    btn.disabled = true; btn.textContent = 'Running…';
+    document.getElementById('mt-pose-spinner').style.display = 'block';
+    document.getElementById('mt-pose-result').style.display  = 'none';
+
+    const conf = parseFloat(document.getElementById('mt-pose-conf').value) || 0.3;
+    const fd   = new FormData();
+    fd.append('file', _mtPoseFile);
+    fd.append('conf', conf);
+
+    try {
+      const r    = await fetch(`${API}/api/test-pose`, { method: 'POST', body: fd });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+
+      document.getElementById('mt-pose-img').src = `data:image/jpeg;base64,${data.image_b64}`;
+      document.getElementById('mt-pose-spinner').style.display = 'none';
+      document.getElementById('mt-pose-result').style.display  = 'block';
+
+      // Stats pills
+      const total = data.total_persons || 0;
+      const alerts = (data.persons||[]).filter(p => p.head_down || p.looking_away).length;
+      const alertCol = alerts > 0 ? '#ff4d6d' : '#4ade80';
+      document.getElementById('mt-pose-stats').innerHTML = `
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.3);">
+          🦴 ${total} person${total!==1?'s':''} detected
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(255,77,109,0.12);color:${alertCol};border:1px solid rgba(255,77,109,0.25);">
+          ⚠ ${alerts} suspicious pose${alerts!==1?'s':''}
+        </span>
+        <span style="padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;background:rgba(255,255,255,0.05);color:var(--text-muted);border:1px solid var(--border);">
+          🔍 ${data.model}
+        </span>`;
+
+      // Per-person signals table
+      const rows = (data.persons||[]).map(p => {
+        const alert = p.head_down || p.looking_away;
+        const alertStyle = alert ? 'color:#ff4d6d;font-weight:700;' : 'color:#4ade80;';
+        const flags = [];
+        if (p.head_down)     flags.push('⬇ HEAD DOWN');
+        if (p.looking_away)  flags.push('👀 LOOKING AWAY');
+        return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+          <div style="${alertStyle}">Person ${p.person_id} ${flags.join(' | ') || '✅ Normal'}</div>
+          <div style="color:var(--text-muted);font-size:10px;margin-top:2px;">
+            yaw: ${p.yaw_deg !== null ? p.yaw_deg + '°' : 'n/a'} &nbsp;|&nbsp;
+            pitch: ${p.pitch_deg !== null ? p.pitch_deg + '°' : 'n/a'}
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('mt-pose-list').innerHTML = rows ||
+        `<div style="color:var(--text-muted);text-align:center;padding:10px;">No persons detected — try lowering confidence or use a clearer image</div>`;
+
+      toast(`✅ Pose done: ${total} person(s), ${alerts} alert(s)`, 3000);
+    } catch(e) {
+      document.getElementById('mt-pose-spinner').style.display = 'none';
+      toast(`❌ Pose failed: ${e.message}`, 4000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '▶ Run Pose Test';
+    }
+  }
+
+</script>
+
+</body>
+</html>
