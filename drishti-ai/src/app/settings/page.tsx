@@ -7,12 +7,12 @@
 // public pages at /how-it-works, /pricing, /privacy still exist for
 // signed-out visitors deciding whether to sign up; both surfaces render
 // the same shared content components so they can't drift apart.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSession, signOut } from "next-auth/react";
-import { useTheme } from "next-themes";
 import HowItWorksContent from "@/components/content/HowItWorksContent";
 import PricingContent from "@/components/content/PricingContent";
 import PrivacyContent from "@/components/content/PrivacyContent";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const TABS = ["Profile", "How it works", "Pricing", "Privacy"] as const;
 type Tab = (typeof TABS)[number];
@@ -25,13 +25,13 @@ export default function Settings() {
       <h1 className="text-lg font-medium text-text">Settings</h1>
       <p className="mt-1 text-sm text-dim">Your account, and reference material for your institution.</p>
 
-      <div className="mt-6 flex gap-1 overflow-x-auto rounded border border-line bg-panel p-1">
+      <div className="mt-6 flex gap-1 overflow-x-auto rounded-full border border-line bg-panel p-1">
         {TABS.map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`shrink-0 rounded px-3 py-1.5 text-sm font-medium transition ${
-              tab === t ? "bg-line text-text" : "text-dim hover:text-text"
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+              tab === t ? "bg-accent text-bg" : "text-dim hover:text-text"
             }`}
           >
             {t}
@@ -58,7 +58,7 @@ function ProfileTab() {
 
   return (
     <div className="max-w-lg space-y-8">
-      <section className="flex items-center gap-4 rounded border border-line bg-panel p-4">
+      <section className="panel-card flex items-center gap-4 border border-line bg-panel p-5">
         {user?.image ? (
           // eslint-disable-next-line @next/next/no-img-element -- external
           // Google avatar URL; next/image would need remotePatterns
@@ -81,7 +81,7 @@ function ProfileTab() {
         </div>
       </section>
 
-      <section>
+      <section className="panel-card border border-line bg-panel p-5">
         <h2 className="text-xs uppercase tracking-wide text-dim">Institution details</h2>
         <p className="mt-1 text-xs leading-relaxed text-dim">
           UI-only for now, same reason as Sign up's institution/role fields: there's no backend
@@ -101,7 +101,7 @@ function ProfileTab() {
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               placeholder="Example University"
-              className="w-full rounded border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
+              className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
             />
           </label>
           <label className="block space-y-1">
@@ -109,7 +109,7 @@ function ProfileTab() {
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="w-full rounded border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
+              className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
             >
               <option value="">Not set</option>
               <option value="admin">Admin</option>
@@ -119,7 +119,7 @@ function ProfileTab() {
           </label>
           <button
             type="submit"
-            className="rounded bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90"
           >
             Save changes
           </button>
@@ -131,57 +131,26 @@ function ProfileTab() {
         </form>
       </section>
 
-      <section className="border-t border-line pt-6">
+      <section className="panel-card border border-line bg-panel p-5">
         <h2 className="text-xs uppercase tracking-wide text-dim">Appearance</h2>
         <p className="mt-1 text-xs leading-relaxed text-dim">
           Applies to this browser only -- there's nowhere to persist it per account yet.
         </p>
-        <div className="mt-3">
+        <div className="mt-3 flex items-center gap-3">
           <ThemeToggle />
+          <span className="text-xs text-dim">Switches between the light (default) and dark palette.</span>
         </div>
       </section>
 
-      <section className="border-t border-line pt-6">
+      <section className="panel-card border border-line bg-panel p-5">
         <h2 className="text-xs uppercase tracking-wide text-dim">Session</h2>
         <button
           onClick={() => signOut({ callbackUrl: "/" })}
-          className="mt-3 rounded border border-line px-3 py-1.5 text-sm text-text transition hover:border-accent"
+          className="mt-3 rounded-xl border border-line px-3 py-1.5 text-sm text-text transition hover:border-accent"
         >
           Sign out
         </button>
       </section>
-    </div>
-  );
-}
-
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  // next-themes only knows the real theme after mount (it reads
-  // localStorage client-side); rendering the toggle before that would
-  // either guess wrong or mismatch the server-rendered markup.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  const options: { key: "dark" | "light"; label: string }[] = [
-    { key: "dark", label: "Dark" },
-    { key: "light", label: "Light" },
-  ];
-
-  return (
-    <div className="inline-flex gap-1 rounded border border-line bg-panel p-1">
-      {options.map((o) => (
-        <button
-          key={o.key}
-          type="button"
-          disabled={!mounted}
-          onClick={() => setTheme(o.key)}
-          className={`rounded px-3 py-1.5 text-xs font-medium transition disabled:opacity-0 ${
-            mounted && theme === o.key ? "bg-line text-text" : "text-dim hover:text-text"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
     </div>
   );
 }

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { ListVideo, Flag, AlertTriangle, Clock, type LucideIcon } from "lucide-react";
 import { getSession, listSessions, type Session, type SessionListItem } from "@/lib/api";
 import { fmtDate, fmtDuration } from "@/lib/format";
 
@@ -68,7 +69,7 @@ export default function Dashboard() {
         </div>
         <Link
           href="/upload"
-          className="rounded bg-accent px-3 py-2 text-sm font-medium text-bg transition hover:opacity-90"
+          className="rounded-xl bg-accent px-3 py-2 text-sm font-medium text-bg transition hover:opacity-90"
         >
           New session
         </Link>
@@ -81,10 +82,10 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Stat label="Sessions" value={String(totalSessions)} />
-            <Stat label="Events flagged" value={String(totalEvents)} />
-            <Stat label="Red severity" value={String(totalRed)} tone="alert" />
-            <Stat label="Footage reviewed" value={fmtDuration(totalFootage)} />
+            <Stat icon={ListVideo} label="Sessions" value={String(totalSessions)} />
+            <Stat icon={Flag} label="Events flagged" value={String(totalEvents)} />
+            <Stat icon={AlertTriangle} label="Red severity" value={String(totalRed)} tone="alert" />
+            <Stat icon={Clock} label="Footage reviewed" value={fmtDuration(totalFootage)} />
           </div>
 
           <div className="mt-10">
@@ -107,10 +108,27 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "alert" }) {
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  tone?: "alert";
+}) {
   return (
-    <div className="rounded border border-line bg-panel p-4">
-      <p className="text-xs text-dim">{label}</p>
+    <div className="panel-card border border-line bg-panel p-4">
+      <div
+        className={`flex h-9 w-9 items-center justify-center rounded-full ${
+          tone === "alert" ? "bg-alert/15" : "bg-accent-soft"
+        }`}
+      >
+        <Icon className={`h-4 w-4 ${tone === "alert" ? "text-alert" : "text-accent"}`} aria-hidden="true" />
+      </div>
+      <p className="mt-3 text-xs text-dim">{label}</p>
       <p className={`mt-1 font-mono text-2xl ${tone === "alert" ? "text-alert" : "text-text"}`}>{value}</p>
     </div>
   );
@@ -119,7 +137,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "al
 function SessionRow({ item, session }: { item: SessionListItem; session: Session | null }) {
   const ready = item.status === "complete";
   const body = (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-panel px-4 py-3 transition hover:border-accent">
+    <div className="panel-card flex flex-wrap items-center justify-between gap-3 border border-line bg-panel px-4 py-3 transition hover:border-accent">
       <div className="min-w-0">
         <p className="truncate text-sm text-text">{item.label || "Untitled session"}</p>
         <p className="mt-0.5 font-mono text-xs text-dim">
@@ -146,5 +164,5 @@ function SessionRow({ item, session }: { item: SessionListItem; session: Session
 
 function Pill({ children, tone }: { children: React.ReactNode; tone: "alert" | "warn" }) {
   const cls = tone === "alert" ? "bg-alert/20 text-alert" : "bg-warn/20 text-warn";
-  return <span className={`rounded px-2 py-0.5 ${cls}`}>{children}</span>;
+  return <span className={`rounded-full px-2 py-0.5 ${cls}`}>{children}</span>;
 }

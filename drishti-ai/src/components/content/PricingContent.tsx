@@ -62,12 +62,14 @@ export default function PricingContent({ centered = true }: { centered?: boolean
           {TIERS.map((tier) => (
             <div
               key={tier.name}
-              className={`rounded border p-6 ${
-                tier.highlighted ? "border-accent bg-panel" : "border-line bg-panel/60"
+              className={`panel-card relative border p-6 ${
+                tier.highlighted ? "border-accent bg-panel" : "border-line bg-panel"
               }`}
             >
               {tier.highlighted && (
-                <span className="font-mono text-[10px] uppercase tracking-wide text-accent">Most common</span>
+                <span className="absolute -top-3 left-6 rounded-full bg-accent px-3 py-1 font-mono text-[10px] uppercase tracking-wide text-bg">
+                  Most common
+                </span>
               )}
               <h3 className="mt-1 text-lg font-medium text-text">{tier.name}</h3>
               <p className="mt-1 text-sm text-dim">{tier.body}</p>
@@ -92,7 +94,7 @@ export default function PricingContent({ centered = true }: { centered?: boolean
               </ul>
               <Link
                 href={tier.cta.href}
-                className={`mt-6 block rounded px-4 py-2 text-center text-sm font-medium transition ${
+                className={`mt-6 block rounded-xl px-4 py-2 text-center text-sm font-medium transition ${
                   tier.highlighted
                     ? "bg-accent text-bg hover:opacity-90"
                     : "border border-line text-text hover:border-accent"

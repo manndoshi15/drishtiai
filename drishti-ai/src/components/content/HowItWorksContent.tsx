@@ -2,6 +2,8 @@
 // tab on /settings (see AGENTS/README note on that split: public site
 // keeps marketing pages, signed-in nav points at Settings instead).
 // Kept as one component so the two surfaces can't drift out of sync.
+import { Smartphone, FileText, Move, Users, type LucideIcon } from "lucide-react";
+
 const STAGES = [
   { name: "Reading video", body: "Compressed-domain fast pass over H.264 motion vectors finds candidate time windows without a full decode, which is what makes multi-hour footage tractable." },
   { name: "Stabilizing", body: "ORB-feature homography stabilization against a fixed anchor frame removes camera shake, which would otherwise register as motion at every seat." },
@@ -15,11 +17,11 @@ const STAGES = [
   { name: "Building analytics", body: "Per-room timelines, interaction graphs between adjacent seats, and the session summary are assembled and validated against the schema." },
 ];
 
-const DETECTS = [
-  { name: "Unauthorized devices", body: "Mobile phones and other electronic devices, detected inside a flagged window and cropped to the seat that triggered it." },
-  { name: "Notes and paper chits", body: "Handheld paper objects passed, retrieved, or referenced outside expected writing motion." },
-  { name: "Unusual head or hand movement", body: "Motion at a seat that deviates from the rest of the room at that same instant, not from a fixed absolute threshold." },
-  { name: "Communication between students", body: "Coordinated activity across adjacent seats, surfaced as a co-occurrence between seats rather than a claim about what was said or passed." },
+const DETECTS: { name: string; body: string; icon: LucideIcon }[] = [
+  { name: "Unauthorized devices", body: "Mobile phones and other electronic devices, detected inside a flagged window and cropped to the seat that triggered it.", icon: Smartphone },
+  { name: "Notes and paper chits", body: "Handheld paper objects passed, retrieved, or referenced outside expected writing motion.", icon: FileText },
+  { name: "Unusual head or hand movement", body: "Motion at a seat that deviates from the rest of the room at that same instant, not from a fixed absolute threshold.", icon: Move },
+  { name: "Communication between students", body: "Coordinated activity across adjacent seats, surfaced as a co-occurrence between seats rather than a claim about what was said or passed.", icon: Users },
 ];
 
 export default function HowItWorksContent() {
@@ -39,13 +41,18 @@ export default function HowItWorksContent() {
         <h2 className="text-sm font-medium uppercase tracking-wide text-dim">What gets detected</h2>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {DETECTS.map((d) => (
-            <div key={d.name} className="rounded border border-line bg-panel p-4">
-              <h3 className="text-sm font-medium text-text">{d.name}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-dim">{d.body}</p>
+            <div key={d.name} className="panel-card flex gap-4 border border-line bg-panel p-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft">
+                <d.icon className="h-5 w-5 text-accent" aria-hidden="true" />
+              </div>
+              <div>
+                <h3 className="text-sm font-medium text-text">{d.name}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-dim">{d.body}</p>
+              </div>
             </div>
           ))}
         </div>
-        <p className="mt-4 rounded border border-line bg-panel/60 p-3 text-xs leading-relaxed text-dim">
+        <p className="panel-card mt-4 border border-line bg-panel/60 p-3 text-xs leading-relaxed text-dim">
           Every one of these is reported as a flagged segment for a human to look at, never as a
           finding on its own. The system does not decide who cheated. See{" "}
           <span className="text-text">Human review, always</span> below.
@@ -55,8 +62,10 @@ export default function HowItWorksContent() {
       <section className="pb-16">
         <ol className="space-y-4">
           {STAGES.map((stage, i) => (
-            <li key={stage.name} className="flex gap-4 rounded border border-line bg-panel p-4">
-              <span className="shrink-0 font-mono text-xs text-accent">{String(i + 1).padStart(2, "0")}</span>
+            <li key={stage.name} className="panel-card flex gap-4 border border-line bg-panel p-4">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-xs text-accent">
+                {String(i + 1).padStart(2, "0")}
+              </span>
               <div>
                 <h3 className="text-sm font-medium text-text">{stage.name}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-dim">{stage.body}</p>

@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const MARKETING_LINKS = [
   { href: "/", label: "Home" },
@@ -32,7 +33,7 @@ export default function NavBar() {
     <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href={isAuthed ? "/dashboard" : "/"} className="flex items-center gap-2 text-sm font-medium text-text">
-          <span className="flex h-6 w-6 items-center justify-center rounded bg-accent/20 font-mono text-[11px] text-accent">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft font-mono text-[11px] text-accent">
             DR
           </span>
           Drishti AI
@@ -62,7 +63,7 @@ export default function NavBar() {
               </span>
               <button
                 onClick={() => signOut({ callbackUrl: "/" })}
-                className="rounded border border-line px-3 py-1.5 text-sm text-text transition hover:border-accent"
+                className="rounded-xl border border-line px-3 py-1.5 text-sm text-text transition hover:border-accent"
               >
                 Sign out
               </button>
@@ -77,12 +78,13 @@ export default function NavBar() {
               </Link>
               <Link
                 href="/signup"
-                className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
+                className="rounded-xl bg-accent px-3 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
                 Sign up
               </Link>
             </>
           )}
+          <ThemeToggle />
         </div>
       </div>
     </header>

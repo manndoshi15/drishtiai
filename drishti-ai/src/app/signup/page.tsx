@@ -23,11 +23,11 @@ export default function Signup() {
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-16 sm:px-6">
-      <div className="w-full max-w-sm">
+      <div className="panel-card w-full max-w-sm border border-line bg-panel p-8">
         <h1 className="text-xl font-medium text-text">Create an account</h1>
         <p className="mt-1 text-sm text-dim">Set up review access for your institution.</p>
 
-        <div className="mt-4 rounded border border-line bg-panel/60 p-3 text-xs leading-relaxed text-dim">
+        <div className="mt-4 rounded-xl border border-line bg-lane p-3 text-xs leading-relaxed text-dim">
           The backend does not yet expose an authentication endpoint, so the form below is
           UI-only. Google sign-in is real, though it can't yet attach your institution/role since
           there's no account system to save them to. Dashboard and Upload only show sessions
@@ -42,7 +42,7 @@ export default function Signup() {
               setGoogleError("Google sign-in is not configured yet (missing AUTH_GOOGLE_ID/SECRET)."),
             );
           }}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded border border-line bg-panel px-4 py-2 text-sm font-medium text-text transition hover:border-accent"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-line bg-panel px-4 py-2 text-sm font-medium text-text transition hover:border-accent"
         >
           <GoogleIcon />
           Continue with Google
@@ -68,7 +68,7 @@ export default function Signup() {
             <select
               required
               defaultValue=""
-              className="w-full rounded border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
+              className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
             >
               <option value="" disabled>
                 Select a role
@@ -82,7 +82,7 @@ export default function Signup() {
           <Field label="Password" type="password" placeholder="••••••••" required />
           <button
             type="submit"
-            className="w-full rounded bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90"
+            className="w-full rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90"
           >
             Create account
           </button>
@@ -122,7 +122,7 @@ function Field({
         type={type}
         placeholder={placeholder}
         required={required}
-        className="w-full rounded border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
+        className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-accent"
       />
     </label>
   );

@@ -1,25 +1,36 @@
 @import "tailwindcss";
 
-/* Forensic-instrument palette, matching the reference frontend
-   (web/tailwind.config.js) so Drishti AI reads as the same product line
-   as RetroScope rather than a generic dashboard. Desaturated alert
-   colours are deliberate: SPEC.md's design direction warns against a
-   screaming red, which reads as an accusation rather than an observation.
-   Dark is the default/original look (see ThemeProvider.tsx); light is
-   the same palette with luminance inverted and severity/accent hues
-   darkened to hold contrast on a pale background, not a different theme. */
+/* Warm cream-and-amber palette, adapted from a UI-kit reference the user
+   supplied (a "Three Steps UI Design" style board: pale cream page bg,
+   white cards, warm gold/orange accent circles). This replaced the old
+   cool "forensic-instrument" palette (blue-gray accent, cooler neutrals)
+   -- semantic token NAMES are unchanged (bg/panel/lane/line/text/dim/
+   calm/warn/alert/accent) so every component that already reads them via
+   Tailwind classes stays wired up automatically. Light is now the
+   default/primary look (see ThemeProvider.tsx), matching the reference;
+   dark is the same warm hue family re-balanced for a dark ground, not a
+   different theme.
+   --color-accent stays deep enough to double as text/button-label color
+   (eyebrow labels, links, button backgrounds) and hold AA-ish contrast.
+   --color-accent-bright is the vivid egg-yolk gold from the reference,
+   for decorative fills only (icon badges, dots, rings) -- never used as
+   a text color, since it doesn't have the contrast for that.
+   --color-accent-soft is a pale tint of the accent, for badge/pill
+   backgrounds that an icon or number sits on top of. */
 :root {
-  --color-bg: #141210;
-  --color-panel: #1e1b18;
-  --color-lane: #262220;
-  --color-line: #312c27;
-  --color-text: #ede8e1;
-  --color-dim: #8b8179;
-  --color-calm: #5c8a6b;
-  --color-warn: #c9a227;
-  --color-alert: #b4534a;
-  --color-accent: #6e8fa8;
-  color-scheme: dark;
+  --color-bg: #f7efe0;
+  --color-panel: #ffffff;
+  --color-lane: #fbf3e2;
+  --color-line: #ecdfc4;
+  --color-text: #241f18;
+  --color-dim: #7a6d57;
+  --color-calm: #3f7a52;
+  --color-warn: #a06a0a;
+  --color-alert: #ad4433;
+  --color-accent: #b5730f;
+  --color-accent-bright: #f0a020;
+  --color-accent-soft: #fbe6bd;
+  color-scheme: light;
 
   --background: var(--color-bg);
   --foreground: var(--color-text);
@@ -29,20 +40,29 @@
      the standard border-border/bg-background utility classes and stay
      on-palette automatically in both themes. */
   --border: var(--color-line);
+
+  /* Soft warm drop shadow for the rounded "card" look; dark mode swaps
+     this for a subtler, cooler shadow since a warm shadow reads as dirt
+     on a dark ground rather than depth. */
+  --shadow-card: 0 16px 40px -20px rgba(120, 84, 24, 0.35), 0 2px 8px -2px rgba(120, 84, 24, 0.12);
 }
 
-[data-theme="light"] {
-  --color-bg: #f6f4f1;
-  --color-panel: #ffffff;
-  --color-lane: #ece8e2;
-  --color-line: #d8d2c8;
-  --color-text: #211e1a;
-  --color-dim: #6f665c;
-  --color-calm: #3f6b4c;
-  --color-warn: #8a660f;
-  --color-alert: #963f36;
-  --color-accent: #34597e;
-  color-scheme: light;
+[data-theme="dark"] {
+  --color-bg: #17130f;
+  --color-panel: #201a13;
+  --color-lane: #2a2117;
+  --color-line: #3b2f21;
+  --color-text: #f3ead9;
+  --color-dim: #ab9c86;
+  --color-calm: #5fa373;
+  --color-warn: #dba53c;
+  --color-alert: #d97862;
+  --color-accent: #f0a83a;
+  --color-accent-bright: #f0a83a;
+  --color-accent-soft: #3a2c14;
+  color-scheme: dark;
+
+  --shadow-card: 0 16px 40px -20px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.3);
 }
 
 @theme inline {
@@ -56,6 +76,8 @@
   --color-warn: var(--color-warn);
   --color-alert: var(--color-alert);
   --color-accent: var(--color-accent);
+  --color-accent-bright: var(--color-accent-bright);
+  --color-accent-soft: var(--color-accent-soft);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-border: var(--border);
@@ -71,6 +93,15 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Reusable "soft card" treatment for the rounded, shadowed panels used
+   across Home/Dashboard/Pricing/How it works/Settings -- one shadow
+   recipe (see --shadow-card above) instead of a shadow-[...] arbitrary
+   value repeated at every call site. */
+.panel-card {
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: reduce) {
