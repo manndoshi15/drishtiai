@@ -6,6 +6,7 @@ ProcessingView polls real state instead of a spinner.
 from __future__ import annotations
 
 import re
+import os
 import time
 import traceback
 import uuid
@@ -100,7 +101,7 @@ def save_uploaded_files(job_id: str, files: list) -> list[dict]:
     return saved
 
 
-API_BASE = "http://localhost:8000"  # matches api/main.py's uvicorn bind; see SPEC.md VITE_API for the frontend side
+API_BASE = os.getenv("API_PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
 
 
 def rewrite_public_urls(session: dict, job_id: str) -> None:
@@ -121,7 +122,7 @@ def rewrite_public_urls(session: dict, job_id: str) -> None:
 
 
 def run_job(job_id: str, assignments: dict, fast: bool = False) -> None:
-    from pipeline import run as pipeline_run
+    from . import ml
 
     out_path = ROOT / "data" / "results" / f"{job_id}.json"
 
@@ -131,7 +132,7 @@ def run_job(job_id: str, assignments: dict, fast: bool = False) -> None:
         db.update_job_stage(job_id, stage, room_id, room_progress, min(0.99, overall))
 
     try:
-        result = pipeline_run.run_pipeline(
+        result = ml.run(
             assignments,
             DEFAULT_CONFIG,
             out_path,

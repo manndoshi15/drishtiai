@@ -7,8 +7,8 @@ import HowItWorksContent from "@/components/content/HowItWorksContent";
 export default function HowItWorks() {
   return (
     <main className="flex-1">
-      <div className="mx-auto max-w-4xl px-4 pt-16 sm:px-6">
-        <HowItWorksContent />
+      <div className="pt-16">
+        <HowItWorksContent fullBleed />
       </div>
     </main>
   );

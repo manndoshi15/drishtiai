@@ -45,7 +45,8 @@
 import React from "react";
 import Link from "next/link";
 import { Camera, ScanEye, ShieldCheck, Smartphone, Users, FileText, Video, Lock, type LucideIcon } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { useRef } from "react";
 import { EyeTracking } from "@/components/ui/eye-tracking";
 import ParticleSphereAnimation from "@/components/ui/orbiting-circles-02-utils/particalsphear";
 import LetterHoverEffect from "@/components/ui/scale-letter";
@@ -92,6 +93,11 @@ const orbits: Orbit[] = [
 ];
 
 export default function OrbitingCirclesGlobeDemo() {
+  const heroRef = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const heroY = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [0, 80]);
+
   return (
     <>
       <style>{`
@@ -117,14 +123,14 @@ export default function OrbitingCirclesGlobeDemo() {
       `}</style>
 
       {/* Redesigned Hero Section */}
-      <section className="relative w-full min-h-[auto] lg:min-h-[calc(100vh-3.5rem)] flex items-center justify-center bg-bg py-16 md:py-20 lg:py-24 overflow-hidden border-b border-line">
+      <section ref={heroRef} className="relative w-full min-h-[auto] lg:min-h-[calc(100vh-3.5rem)] flex items-center justify-center bg-bg py-16 md:py-20 lg:py-24 overflow-hidden border-b border-line">
         {/* Soft radial glow anchored behind the tagline, reinforcing it as the focal point without adding a competing shape */}
         <div
           className="pointer-events-none absolute -left-24 top-1/4 h-[420px] w-[420px] rounded-full bg-accent-soft/60 blur-[110px]"
           aria-hidden="true"
         />
 
-        <div className="relative mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-y-14 gap-x-16 items-center">
+        <motion.div style={{ y: heroY }} className="relative mx-auto max-w-6xl w-full px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-y-14 gap-x-16 items-center">
 
           {/* Left Column: Text & CTAs */}
           <div className="lg:col-span-7 flex flex-col justify-center items-start text-left z-20">
@@ -269,7 +275,7 @@ export default function OrbitingCirclesGlobeDemo() {
             </motion.div>
           </div>
 
-        </div>
+        </motion.div>
       </section>
     </>
   );
