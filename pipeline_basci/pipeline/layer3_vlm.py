@@ -117,6 +117,7 @@ VERDICT_SYSTEM = (
     "Allowed labels:\n"
     "  phone_use       — candidate is visibly using or holding a mobile phone\n"
     "  chit_use        — candidate is using or holding a paper chit/note\n"
+    "  copying         — candidate is looking at or copying from a neighbour's answer sheet or paper\n"
     "  seat_exchange   — two candidates appear to have swapped seats\n"
     "  talking         — candidate is talking to / facing a neighbour\n"
     "  false_positive  — motion detected but NO suspicious object visible in any frame\n"
@@ -142,19 +143,19 @@ class Layer3VLM:
 
     DEFAULT_CONFIG = dict(
         lm_studio_url="http://localhost:1235/v1",
-        model_tag="qwen3-vl-8b-instruct",   # updated: user runs 8B; was 4B
-        max_keyframes=3,               # 5→3: each keyframe = 1 VLM call (~15-25s on 8B). This
-                                        # alone cuts ~2 calls/event off the LAVAD chain.
-        keyframe_quality=85,          # raised from 75 — 8B model benefits from better images
-        keyframe_max_dim=768,          # raised from 640 — gives VLM more detail for small objects
+        model_tag="qwen3-vl-4b-instruct",
+        max_keyframes=1,               # 1 keyframe per event = 1 fast VLM call instead of 5
+        keyframe_quality=80,
+        keyframe_max_dim=512,          # 512px cuts vision encoder time in half
         temperature=0.1,
-        max_tokens=300,
-        timeout=90,                    # 8B is slower; allow longer timeout
-        retry_on_fail=2,
-        lavad_mode=True,
-        roi_crop_expand=1.8,           # P4: expand factor when cropping person bbox for VLM
-        fast_gate=True,                # skip the full LAVAD chain for clear-cut events (see _fast_gate_verdict)
+        max_tokens=100,                # 100 tokens generates in 1-2s
+        timeout=15,                    # Fast 15s timeout
+        retry_on_fail=0,
+        lavad_mode=False,              # Single-call fast mode
+        roi_crop_expand=1.5,
+        fast_gate=True,                # Skip VLM for obvious events
     )
+
 
     def __init__(self, config: Optional[dict] = None):
         self.cfg = {**self.DEFAULT_CONFIG, **(config or {})}

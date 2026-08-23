@@ -78,7 +78,7 @@ export default function HowItWorksContent({ fullBleed = false }: { fullBleed?: b
       </section>
 
       <section ref={sectionRef} className="relative pb-16">
-        <div className={`mb-10 max-w-2xl ${fullBleed ? "mx-auto px-4 sm:px-6" : ""}`}>
+        <div className={`mb-10 ${fullBleed ? "max-w-4xl px-6 sm:px-12 lg:px-20" : "max-w-2xl"}`}>
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-accent">The ten-step trail</p>
           <h2 className="mt-3 text-4xl font-extrabold tracking-[-0.055em] text-text sm:text-5xl lg:text-6xl">Follow the evidence from frame to finding.</h2>
           <p className="mt-3 text-sm leading-relaxed text-dim">One continuous pass turns a long camera recording into a short, reviewable story. Scroll to follow every link in the chain.</p>

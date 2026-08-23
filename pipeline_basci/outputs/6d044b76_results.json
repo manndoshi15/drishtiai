@@ -1,0 +1,873 @@
+{
+  "job_id": "6d044b76",
+  "video": "C:\\Users\\mannr\\OneDrive\\Desktop\\drishti\\data\\uploads\\job-9b6f05494899\\01.Candidate was found using a mobile phone in the examination hall..mkv",
+  "config": {
+    "detector": "yolov8s",
+    "vlm_model": "qwen3-vl-4b-instruct",
+    "lavad_mode": true,
+    "pose_enabled": true,
+    "frame_skip": 4,
+    "flow_backend": "farneback",
+    "event_open_th": 0.015,
+    "conf_threshold": 0.25,
+    "phone_conf_threshold": 0.5,
+    "imgsz": 640,
+    "tracker": "bytetrack",
+    "frame_sample_rate": 6,
+    "lm_studio_url": "http://localhost:1235/v1",
+    "max_keyframes": 1,
+    "fusion_weights": {
+      "w_motion": 0.15,
+      "w_detection": 0.35,
+      "w_vlm": 0.35,
+      "w_pose": 0.15
+    }
+  },
+  "summary": {
+    "total_events": 2,
+    "by_risk_level": {
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0,
+      "NONE": 2
+    },
+    "by_verdict": {
+      "false_positive": 2
+    },
+    "ambiguous_for_recheck": 0,
+    "top_event": {
+      "camera_id": "01.Candidate was found using a mobile phone in the examination hall..mkv",
+      "event_index": 0,
+      "start_ts": 54.24,
+      "end_ts": 83.04,
+      "duration": 28.8,
+      "motion_score": 0.4503,
+      "detection_confidence": 0.1901,
+      "vlm_confidence": 0.98,
+      "vlm_verdict_weight": 0.0,
+      "pose_talking_signal": 0.0,
+      "f_formation_signal": 0.0,
+      "precursor_gesture_signal": 0.0,
+      "agreement_boost": -0.05,
+      "talking_corroboration": false,
+      "confidence_gate": "clear_negative",
+      "activity_score": 0.0841,
+      "risk_level": "NONE",
+      "detected_classes": [
+        "person",
+        "cell phone"
+      ],
+      "detections": [
+        {
+          "frame_idx": 1356,
+          "track_id": 4,
+          "class_name": "person",
+          "confidence": 0.8084,
+          "bbox": [
+            0.3,
+            542.4,
+            99.9,
+            718.2
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.765,
+          "bbox": [
+            867.4,
+            460.0,
+            1054.8,
+            716.5
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.744,
+          "bbox": [
+            651.5,
+            304.5,
+            753.4,
+            482.5
+          ]
+        },
+        {
+          "frame_idx": 1412,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.9119,
+          "bbox": [
+            776.4,
+            371.4,
+            1028.4,
+            716.1
+          ]
+        },
+        {
+          "frame_idx": 1412,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.5971,
+          "bbox": [
+            638.3,
+            303.7,
+            746.8,
+            493.4
+          ]
+        },
+        {
+          "frame_idx": 1468,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.8971,
+          "bbox": [
+            743.4,
+            333.2,
+            1024.3,
+            715.6
+          ]
+        },
+        {
+          "frame_idx": 1468,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6037,
+          "bbox": [
+            635.4,
+            305.3,
+            742.2,
+            493.1
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.895,
+          "bbox": [
+            735.4,
+            341.0,
+            1008.3,
+            714.9
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6676,
+          "bbox": [
+            637.7,
+            306.9,
+            739.3,
+            487.0
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.5436,
+          "bbox": [
+            944.0,
+            458.2,
+            1076.8,
+            705.1
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 8,
+          "class_name": "person",
+          "confidence": 0.892,
+          "bbox": [
+            539.8,
+            391.5,
+            726.6,
+            700.0
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.8649,
+          "bbox": [
+            904.8,
+            440.8,
+            1059.2,
+            720.0
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.5005,
+          "bbox": [
+            647.6,
+            302.9,
+            747.9,
+            481.8
+          ]
+        },
+        {
+          "frame_idx": 1636,
+          "track_id": 8,
+          "class_name": "person",
+          "confidence": 0.8624,
+          "bbox": [
+            518.8,
+            373.5,
+            730.3,
+            715.5
+          ]
+        },
+        {
+          "frame_idx": 1636,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.8257,
+          "bbox": [
+            882.9,
+            472.2,
+            1027.3,
+            720.0
+          ]
+        },
+        {
+          "frame_idx": 1692,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.8578,
+          "bbox": [
+            654.3,
+            418.6,
+            871.2,
+            714.4
+          ]
+        },
+        {
+          "frame_idx": 1692,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6058,
+          "bbox": [
+            676.1,
+            305.9,
+            774.9,
+            481.3
+          ]
+        },
+        {
+          "frame_idx": 1748,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.3692,
+          "bbox": [
+            664.4,
+            301.0,
+            768.4,
+            479.9
+          ]
+        },
+        {
+          "frame_idx": 1860,
+          "track_id": 72,
+          "class_name": "person",
+          "confidence": 0.6818,
+          "bbox": [
+            617.4,
+            220.6,
+            733.8,
+            478.4
+          ]
+        },
+        {
+          "frame_idx": 1916,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.8495,
+          "bbox": [
+            612.9,
+            255.2,
+            814.5,
+            609.7
+          ]
+        },
+        {
+          "frame_idx": 1972,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.9074,
+          "bbox": [
+            619.7,
+            291.5,
+            826.5,
+            683.2
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": null,
+          "class_name": "cell phone",
+          "confidence": 0.1901,
+          "bbox": [
+            30.6,
+            603.4,
+            99.7,
+            678.5
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": null,
+          "class_name": "cell phone",
+          "confidence": 0.1777,
+          "bbox": [
+            1083.3,
+            628.5,
+            1119.7,
+            656.1
+          ]
+        }
+      ],
+      "seat_exchange_detected": false,
+      "vlm_verdict": "false_positive",
+      "vlm_explanation": "No phone or chit detected by object detector, and no unambiguous suspicious activity such as copying, talking, or seat exchange is visible in the frame.",
+      "vlm_model": "qwen3-vl-4b-instruct",
+      "vlm_frame_captions": [],
+      "vlm_scene_summary": "",
+      "keyframes": [
+        1356,
+        1412,
+        1617,
+        1716,
+        2076
+      ],
+      "detector_used": "yolov8s"
+    },
+    "layer_timings_s": {
+      "l1_motion_s": 11.63,
+      "l2_detection_s": 67.43,
+      "l2b_pose_s": 1.1,
+      "l3_vlm_s": 14.25,
+      "l4_fusion_s": 0.0
+    },
+    "video_duration_s": 131.28
+  },
+  "scored_events": [
+    {
+      "camera_id": "01.Candidate was found using a mobile phone in the examination hall..mkv",
+      "event_index": 0,
+      "start_ts": 54.24,
+      "end_ts": 83.04,
+      "duration": 28.8,
+      "motion_score": 0.4503,
+      "detection_confidence": 0.1901,
+      "vlm_confidence": 0.98,
+      "vlm_verdict_weight": 0.0,
+      "pose_talking_signal": 0.0,
+      "f_formation_signal": 0.0,
+      "precursor_gesture_signal": 0.0,
+      "agreement_boost": -0.05,
+      "talking_corroboration": false,
+      "confidence_gate": "clear_negative",
+      "activity_score": 0.0841,
+      "risk_level": "NONE",
+      "detected_classes": [
+        "person",
+        "cell phone"
+      ],
+      "detections": [
+        {
+          "frame_idx": 1356,
+          "track_id": 4,
+          "class_name": "person",
+          "confidence": 0.8084,
+          "bbox": [
+            0.3,
+            542.4,
+            99.9,
+            718.2
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.765,
+          "bbox": [
+            867.4,
+            460.0,
+            1054.8,
+            716.5
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.744,
+          "bbox": [
+            651.5,
+            304.5,
+            753.4,
+            482.5
+          ]
+        },
+        {
+          "frame_idx": 1412,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.9119,
+          "bbox": [
+            776.4,
+            371.4,
+            1028.4,
+            716.1
+          ]
+        },
+        {
+          "frame_idx": 1412,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.5971,
+          "bbox": [
+            638.3,
+            303.7,
+            746.8,
+            493.4
+          ]
+        },
+        {
+          "frame_idx": 1468,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.8971,
+          "bbox": [
+            743.4,
+            333.2,
+            1024.3,
+            715.6
+          ]
+        },
+        {
+          "frame_idx": 1468,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6037,
+          "bbox": [
+            635.4,
+            305.3,
+            742.2,
+            493.1
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.895,
+          "bbox": [
+            735.4,
+            341.0,
+            1008.3,
+            714.9
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6676,
+          "bbox": [
+            637.7,
+            306.9,
+            739.3,
+            487.0
+          ]
+        },
+        {
+          "frame_idx": 1524,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.5436,
+          "bbox": [
+            944.0,
+            458.2,
+            1076.8,
+            705.1
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 8,
+          "class_name": "person",
+          "confidence": 0.892,
+          "bbox": [
+            539.8,
+            391.5,
+            726.6,
+            700.0
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.8649,
+          "bbox": [
+            904.8,
+            440.8,
+            1059.2,
+            720.0
+          ]
+        },
+        {
+          "frame_idx": 1580,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.5005,
+          "bbox": [
+            647.6,
+            302.9,
+            747.9,
+            481.8
+          ]
+        },
+        {
+          "frame_idx": 1636,
+          "track_id": 8,
+          "class_name": "person",
+          "confidence": 0.8624,
+          "bbox": [
+            518.8,
+            373.5,
+            730.3,
+            715.5
+          ]
+        },
+        {
+          "frame_idx": 1636,
+          "track_id": 28,
+          "class_name": "person",
+          "confidence": 0.8257,
+          "bbox": [
+            882.9,
+            472.2,
+            1027.3,
+            720.0
+          ]
+        },
+        {
+          "frame_idx": 1692,
+          "track_id": 11,
+          "class_name": "person",
+          "confidence": 0.8578,
+          "bbox": [
+            654.3,
+            418.6,
+            871.2,
+            714.4
+          ]
+        },
+        {
+          "frame_idx": 1692,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.6058,
+          "bbox": [
+            676.1,
+            305.9,
+            774.9,
+            481.3
+          ]
+        },
+        {
+          "frame_idx": 1748,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.3692,
+          "bbox": [
+            664.4,
+            301.0,
+            768.4,
+            479.9
+          ]
+        },
+        {
+          "frame_idx": 1860,
+          "track_id": 72,
+          "class_name": "person",
+          "confidence": 0.6818,
+          "bbox": [
+            617.4,
+            220.6,
+            733.8,
+            478.4
+          ]
+        },
+        {
+          "frame_idx": 1916,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.8495,
+          "bbox": [
+            612.9,
+            255.2,
+            814.5,
+            609.7
+          ]
+        },
+        {
+          "frame_idx": 1972,
+          "track_id": 12,
+          "class_name": "person",
+          "confidence": 0.9074,
+          "bbox": [
+            619.7,
+            291.5,
+            826.5,
+            683.2
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": null,
+          "class_name": "cell phone",
+          "confidence": 0.1901,
+          "bbox": [
+            30.6,
+            603.4,
+            99.7,
+            678.5
+          ]
+        },
+        {
+          "frame_idx": 1356,
+          "track_id": null,
+          "class_name": "cell phone",
+          "confidence": 0.1777,
+          "bbox": [
+            1083.3,
+            628.5,
+            1119.7,
+            656.1
+          ]
+        }
+      ],
+      "seat_exchange_detected": false,
+      "vlm_verdict": "false_positive",
+      "vlm_explanation": "No phone or chit detected by object detector, and no unambiguous suspicious activity such as copying, talking, or seat exchange is visible in the frame.",
+      "vlm_model": "qwen3-vl-4b-instruct",
+      "vlm_frame_captions": [],
+      "vlm_scene_summary": "",
+      "keyframes": [
+        1356,
+        1412,
+        1617,
+        1716,
+        2076
+      ],
+      "detector_used": "yolov8s"
+    },
+    {
+      "camera_id": "01.Candidate was found using a mobile phone in the examination hall..mkv",
+      "event_index": 1,
+      "start_ts": 90.08,
+      "end_ts": 109.12,
+      "duration": 19.04,
+      "motion_score": 0.598,
+      "detection_confidence": 0.0,
+      "vlm_confidence": 0.98,
+      "vlm_verdict_weight": 0.0,
+      "pose_talking_signal": 0.0,
+      "f_formation_signal": 0.0,
+      "precursor_gesture_signal": 0.0,
+      "agreement_boost": -0.05,
+      "talking_corroboration": false,
+      "confidence_gate": "clear_negative",
+      "activity_score": 0.0397,
+      "risk_level": "NONE",
+      "detected_classes": [
+        "person"
+      ],
+      "detections": [
+        {
+          "frame_idx": 2252,
+          "track_id": 25,
+          "class_name": "person",
+          "confidence": 0.7342,
+          "bbox": [
+            34.2,
+            586.2,
+            192.7,
+            719.3
+          ]
+        },
+        {
+          "frame_idx": 2292,
+          "track_id": 3,
+          "class_name": "person",
+          "confidence": 0.8037,
+          "bbox": [
+            466.4,
+            519.8,
+            668.7,
+            718.3
+          ]
+        },
+        {
+          "frame_idx": 2372,
+          "track_id": 64,
+          "class_name": "person",
+          "confidence": 0.9114,
+          "bbox": [
+            560.3,
+            394.6,
+            758.7,
+            690.8
+          ]
+        },
+        {
+          "frame_idx": 2412,
+          "track_id": 184,
+          "class_name": "person",
+          "confidence": 0.8964,
+          "bbox": [
+            663.3,
+            343.2,
+            839.5,
+            667.9
+          ]
+        },
+        {
+          "frame_idx": 2412,
+          "track_id": 64,
+          "class_name": "person",
+          "confidence": 0.8162,
+          "bbox": [
+            546.2,
+            365.2,
+            765.2,
+            713.4
+          ]
+        },
+        {
+          "frame_idx": 2452,
+          "track_id": 184,
+          "class_name": "person",
+          "confidence": 0.8821,
+          "bbox": [
+            658.1,
+            305.7,
+            873.5,
+            716.7
+          ]
+        },
+        {
+          "frame_idx": 2492,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.8453,
+          "bbox": [
+            660.5,
+            280.9,
+            772.3,
+            614.3
+          ]
+        },
+        {
+          "frame_idx": 2532,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.8679,
+          "bbox": [
+            661.7,
+            280.8,
+            783.1,
+            635.2
+          ]
+        },
+        {
+          "frame_idx": 2572,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.8557,
+          "bbox": [
+            662.7,
+            281.3,
+            788.1,
+            634.7
+          ]
+        },
+        {
+          "frame_idx": 2572,
+          "track_id": 229,
+          "class_name": "person",
+          "confidence": 0.5198,
+          "bbox": [
+            732.0,
+            274.1,
+            818.6,
+            501.4
+          ]
+        },
+        {
+          "frame_idx": 2612,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.8735,
+          "bbox": [
+            663.7,
+            281.3,
+            794.1,
+            633.6
+          ]
+        },
+        {
+          "frame_idx": 2652,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.853,
+          "bbox": [
+            660.4,
+            280.5,
+            796.0,
+            631.8
+          ]
+        },
+        {
+          "frame_idx": 2692,
+          "track_id": 219,
+          "class_name": "person",
+          "confidence": 0.8731,
+          "bbox": [
+            658.0,
+            281.0,
+            798.2,
+            630.7
+          ]
+        }
+      ],
+      "seat_exchange_detected": false,
+      "vlm_verdict": "false_positive",
+      "vlm_explanation": "No suspicious objects (phone or chit) detected and no unusual behavior such as talking or copying observed.",
+      "vlm_model": "qwen3-vl-4b-instruct",
+      "vlm_frame_captions": [],
+      "vlm_scene_summary": "",
+      "keyframes": [
+        2252,
+        2369,
+        2372,
+        2490,
+        2728
+      ],
+      "detector_used": "yolov8s"
+    }
+  ]
+}

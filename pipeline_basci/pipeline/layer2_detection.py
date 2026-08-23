@@ -135,15 +135,18 @@ def _load_yolo_model(backend: str, models_dir: str = "models"):
             logger.warning(f"[L2] YOLO-World failed: {e} — falling back to yolo11n")
 
     # ── Standard closed-vocab YOLO (COCO 80 classes, has 'cell phone') ─────
+    # yolov8s-seg: instance segmentation — more precise masks for phones/chits on desk
     standard_map = {
-        "yolo26":  "yolo12n.pt",
-        "yolo26s": "yolo12s.pt",
-        "yolo11":  "yolo11n.pt",
-        "yolo11s": "yolo11s.pt",
-        "yolov8":  "yolov8n.pt",   # widely used, mature COCO checkpoint — solid phone recall/precision
-        "yolov8s": "yolov8s.pt",
+        "yolo26":    "yolo12n.pt",
+        "yolo26s":   "yolo12s.pt",
+        "yolo11":    "yolo11n.pt",
+        "yolo11s":   "yolo11s.pt",
+        "yolov8":    "yolov8n.pt",
+        "yolov8s":   "yolov8s-seg.pt",   # ← segmentation model for phone/chit pixel masks
+        "yolov8seg": "yolov8s-seg.pt",
+        "yolov8n":   "yolov8n.pt",
     }
-    model_file = standard_map.get(backend, "yolo11n.pt")
+    model_file = standard_map.get(backend, "yolov8s-seg.pt")
 
     try:
         logger.info(f"[L2] Loading YOLO: {model_file}")
@@ -151,9 +154,13 @@ def _load_yolo_model(backend: str, models_dir: str = "models"):
         logger.info(f"[L2] YOLO loaded: {model_file}")
         return model, False
     except Exception as e:
-        logger.error(f"[L2] {model_file} failed: {e} — using yolo11n.pt (guaranteed)")
-        model = YOLO("yolo11n.pt")
-        return model, False
+        logger.warning(f"[L2] {model_file} failed ({e}) — falling back to yolov8s.pt")
+        try:
+            model = YOLO("yolov8s.pt")
+            return model, False
+        except Exception:
+            model = YOLO("yolo11n.pt")
+            return model, False
 
 
 
@@ -338,16 +345,17 @@ class Layer2Detection:
     """
 
     DEFAULT_CONFIG = dict(
-        backend="yolov8s",          # yolov8s: COCO cell phone class natively, no binding needed
+        backend="yolov8s",          # yolov8s-seg: segmentation for precise phone/chit masks
         tracker="bytetrack",
-        conf_threshold=0.25,        # general conf floor for all classes
-        phone_conf_threshold=0.50,  # FIX: was 0.30 — 37-49% are watermarks/bag straps, real phones come in at 50%+
+        conf_threshold=0.20,        # CCTV: lower general threshold (phones appear small)
+        phone_conf_threshold=0.15,  # CCTV: aggressive low-threshold phone pass (small, dark objects)
         iou_threshold=0.45,
-        imgsz=960,                  # SPEED: was 1280 — 960 is 44% fewer pixels, ~1.5x faster inference
+        imgsz=960,                  # 960 is 44% fewer pixels than 1280, ~1.5x faster
         device="cuda",
-        frame_sample_rate=6,        # SPEED: was 3 — every 6th frame halves YOLO inference count
+        frame_sample_rate=6,
         seat_zones=[],
         models_dir="models",
+        use_segmentation=True,      # Extract pixel masks for precise phone/chit outlines
     )
 
     def __init__(self, config: Optional[dict] = None):
@@ -542,12 +550,16 @@ class Layer2Detection:
                 progress_cb(pct, f"L2: processing event {ev_idx+1}/{len(events)} "
                                   f"({event.start_ts:.1f}s-{event.end_ts:.1f}s)")
 
-            # Collect frames sampled from the event window
+            # Collect frames sampled from the event window (cap to 12 for high speed)
             frame_indices = list(range(
                 event.start_frame,
                 event.end_frame + 1,
-                self.cfg["frame_sample_rate"],
+                max(self.cfg["frame_sample_rate"], 8),
             ))
+            if len(frame_indices) > 12:
+                step = len(frame_indices) // 12
+                frame_indices = frame_indices[::step][:12]
+
             if not frame_indices:
                 frame_indices = [event.start_frame]
 
@@ -557,6 +569,7 @@ class Layer2Detection:
                 ret, frame = cap.read()
                 if ret:
                     frames.append((fidx, frame))
+
 
             # ── Main detection pass ─────────────────────────────────────────
             all_detections: List[Detection] = []
@@ -762,8 +775,10 @@ class Layer2Detection:
             )
             if results and results[0].boxes is not None:
                 boxes = results[0].boxes
+                # segmentation masks if yolov8-seg is running
+                masks_data = results[0].masks  # None for bbox-only models
                 seen_bboxes = set()
-                for box in boxes:
+                for i, box in enumerate(boxes):
                     xyxy = box.xyxy[0].cpu().numpy().tolist()
                     conf = float(box.conf[0])
                     cls_id = int(box.cls[0])
@@ -775,13 +790,30 @@ class Layer2Detection:
 
                     bbox_key = tuple(round(v) for v in xyxy)
                     seen_bboxes.add(bbox_key)
-                    dets.append(Detection(
+
+                    # Extract segmentation mask contour if available (yolov8s-seg)
+                    seg_area_frac = None
+                    if masks_data is not None and i < len(masks_data.data):
+                        try:
+                            mask = masks_data.data[i].cpu().numpy()
+                            seg_area = float(mask.sum())
+                            frame_area = float(frame.shape[0] * frame.shape[1])
+                            seg_area_frac = round(seg_area / max(frame_area, 1), 5)
+                        except Exception:
+                            pass
+
+                    det = Detection(
                         frame_idx=frame_idx,
                         track_id=track_id,
                         class_name=cls_name,
                         confidence=round(conf, 4),
                         bbox=[round(v, 1) for v in xyxy],
-                    ))
+                    )
+                    # Attach seg area fraction for downstream scoring (phone on desk = tiny area)
+                    if seg_area_frac is not None:
+                        det.__dict__["seg_area_frac"] = seg_area_frac
+                    dets.append(det)
+
 
                 # ── Second phone-specific pass at lower threshold ──────────
                 # CCTV phones are small/dark/occluded — run a dedicated low-conf pass

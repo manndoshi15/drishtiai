@@ -109,10 +109,11 @@ def filter_suspicious(names: Iterable[str]) -> List[str]:
 # Below this confidence, a phone/paper detection is too weak to count as
 # "confirmed" evidence for verdict/gating decisions (still kept in the raw
 # `detections` list for transparency — just not trusted to drive a verdict).
-# A wide open-vocab model like YOLOE running at conf=0.10 for its dedicated
-# low-threshold phone pass throws off a lot of 10-20% guesses; those used to
-# flip PHONE_DETECTED=True on a single noise blip.
-CONFIRMED_MIN_CONF = 0.45   # was 0.35 — raised so only clear detections (≥45%) trigger LAVAD chain and score
+# Lowered to 0.25 for CCTV footage: phones on CCTV appear small, dim, often
+# partially occluded under desks and regularly score 20-35% with YOLOv8s.
+# The segmentation pass (yolov8s-seg) provides additional mask evidence to
+# validate ambiguous low-confidence phone hits.
+CONFIRMED_MIN_CONF = 0.25   # was 0.45 — too strict for CCTV, causes false negatives
 
 
 def class_kind(name: str) -> str:

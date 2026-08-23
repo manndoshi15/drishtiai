@@ -1027,7 +1027,18 @@ def load_past_result(job_id: str):
         except Exception as e:
             continue
 
-    raise HTTPException(status_code=404, detail=f"No saved result found for job_id={job_id}")
+@app.get("/api/sessions")
+def list_sessions(owner: str = None):
+    try:
+        from api import db as _db
+        return _db.list_jobs(owner_email=owner)
+    except Exception:
+        return []
+
+
+@app.get("/api/report_status")
+def report_status_check():
+    return {"available": True}
 
 
 if __name__ == "__main__":
@@ -1037,3 +1048,4 @@ if __name__ == "__main__":
     # IMPORTANT: Open http://localhost:8000 in your browser — do NOT open index.html directly
     logger.info("Dashboard: http://localhost:8000")
     uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=False)
+

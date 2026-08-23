@@ -242,10 +242,42 @@ class PipelineRunner:
 
             video_duration_s = _get_video_duration(self.cfg.video_path)
 
+            # ── Auto-scale speed based on video duration ──────────────────────
+            # Goal: keep total processing time ≤ video_duration_s / 12
+            # For a 1h video (3600s) → budget ~300s (5 min)
+            # Strategy: increase frame_skip + disable pose for long videos
+            if video_duration_s > 1800:    # > 30 min: aggressive speed mode
+                auto_frame_skip = 30       # 1 frame/sec scanned by L1
+                auto_l2_sample  = 15       # 1 YOLO inference / 0.5s of event
+                auto_imgsz      = 640
+                auto_pose       = False    # disable pose for speed
+                self._cb(0, f"[TURBO] {video_duration_s/60:.0f}min video → auto frame_skip=30, pose OFF")
+            elif video_duration_s > 600:   # > 10 min: moderate speed mode
+                auto_frame_skip = 15
+                auto_l2_sample  = 10
+                auto_imgsz      = 640
+                auto_pose       = False
+                self._cb(0, f"[FAST] {video_duration_s/60:.0f}min video → auto frame_skip=15, pose OFF")
+            else:                          # ≤ 10 min: standard quality mode
+                auto_frame_skip = self.cfg.l1.get("frame_skip", 4)
+                auto_l2_sample  = self.cfg.l2.get("frame_sample_rate", 6)
+                auto_imgsz      = self.cfg.l2.get("imgsz", 960)
+                auto_pose       = self.cfg.enable_pose
+
+            # Merge auto-scaled params into layer configs
+            l1_cfg = {**self.cfg.l1, "frame_skip": auto_frame_skip, "max_l1_dim": 480}
+            l2_cfg = {
+                **self.cfg.l2,
+                "frame_sample_rate": auto_l2_sample,
+                "imgsz": auto_imgsz,
+                "conf_threshold": 0.20,
+                "phone_conf_threshold": 0.15,
+            }
+
             # ── L1 motion ────────────────────────────────────────────────────
             t0 = time.time()
             self._cb(0, f"L1: motion analysis on {os.path.basename(self.cfg.video_path)}")
-            l1 = Layer1Motion(config=self.cfg.l1)
+            l1 = Layer1Motion(config=l1_cfg)
             events = l1.process_video(
                 self.cfg.video_path,
                 camera_id=self.cfg.camera_id or os.path.basename(self.cfg.video_path),
@@ -267,7 +299,7 @@ class PipelineRunner:
             t0 = time.time()
             self._cb(41, f"L2: detection ({self.cfg.detector}) on {len(events)} events")
             l2, l2_lock = _get_cached_l2({
-                **self.cfg.l2,
+                **l2_cfg,
                 "backend": self.cfg.detector,
                 "models_dir": os.path.join(ROOT_DIR, "models"),
             })
@@ -283,7 +315,7 @@ class PipelineRunner:
             # ── L2b pose ─────────────────────────────────────────────────────
             t0 = time.time()
             pose_signals = [None] * len(enriched_dicts)
-            if self.cfg.enable_pose:
+            if auto_pose:
                 try:
                     self._cb(71, "L2b: pose estimation + head angle analysis")
                     l2b, l2b_lock = _get_cached_l2b({**self.cfg.l2b})

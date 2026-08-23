@@ -28,6 +28,7 @@ except ImportError:   # allows `python pipeline/layer4_fusion.py` standalone sel
 VERDICT_WEIGHTS = {
     "phone_use":      1.0,
     "chit_use":       1.0,
+    "copying":        0.95,   # copying from neighbor's paper/answer sheet
     "seat_exchange":  0.9,
     "talking":        0.7,
     "false_positive": 0.0,
@@ -168,7 +169,7 @@ class Layer4Fusion:
 
             # ── L2b pose ───────────────────────────────────────────────────
             pose = ev.get("pose_signal") or {}
-            pose_talking  = float(pose.get("talking_signal",   0))
+            pose_talking   = float(pose.get("talking_signal",   0))
             pose_head_down = float(pose.get("head_down_frac",  0))
             f_formation    = float(pose.get("f_formation_signal", 0))
             persons_seen   = pose.get("persons_detected", 0) or 0
@@ -176,7 +177,18 @@ class Layer4Fusion:
             # Combine: head-down is a phone-use signal; looking-away is talking signal
             pose_signal_val = max(pose_talking, pose_head_down * 0.8)
 
-            # ── Seat-exchange bonus ────────────────────────────────────────
+            # ── Copying detection: peeking at neighbour's paper ────────────
+            # A candidate with head turned/down (f_formation toward neighbour)
+            # AND paper detected on desk, with 2+ people = strong copy signal
+            copying_signal = 0.0
+            if paper_detected and persons_seen >= 2 and f_formation >= 0.35:
+                # Head down toward neighbor's desk + paper = high copy probability
+                copying_signal = min(f_formation * 0.6 + pose_head_down * 0.4, 1.0)
+            elif paper_detected and pose_head_down >= 0.5:
+                # Lone candidate head down over paper (could be their own) — low signal
+                copying_signal = pose_head_down * 0.3
+
+
             swap_bonus = 0.15 if ev.get("seat_exchange_detected") else 0.0
 
             # ── Talking corroboration (make L4 "pose-aware", mirrors the phone_use
@@ -235,10 +247,13 @@ class Layer4Fusion:
                 self.w_motion    * motion_norm
                 + self.w_detection * det_conf
                 + self.w_vlm       * vlm_conf
-                + self.w_pose      * pose_signal_val
+                + self.w_pose      * max(pose_signal_val, copying_signal)
             )
-            activity_score = min(base_score + swap_bonus + agreement_boost, 1.0)
+            # Copying bonus: if copying signal is strong, add it on top
+            copy_bonus = round(copying_signal * 0.12, 4) if copying_signal > 0.35 else 0.0
+            activity_score = min(base_score + swap_bonus + agreement_boost + copy_bonus, 1.0)
             activity_score = max(activity_score, 0.0)
+
 
             # ── Confidence gating (A11) ────────────────────────────────────
             # Tag ambiguous events for potential re-check with expensive model

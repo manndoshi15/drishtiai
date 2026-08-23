@@ -331,11 +331,13 @@ class Layer2bPose:
                 progress_cb(pct, f"L2b pose: event {ev_idx+1}/{len(events)}")
 
             # Collect frame indices for this event
-            start_f = event.get("start_frame", 0) if isinstance(event, dict) else event.start_frame
-            end_f   = event.get("end_frame", 0)   if isinstance(event, dict) else event.end_frame
-            rate    = self.cfg["frame_sample_rate"]
+            rate    = max(self.cfg["frame_sample_rate"], 10)
             frame_indices = list(range(start_f, end_f + 1, rate)) or [start_f]
+            if len(frame_indices) > 8:
+                step = len(frame_indices) // 8
+                frame_indices = frame_indices[::step][:8]
             event_span = max(end_f - start_f, 1)
+
 
             yaw_list: List[float] = []
             pitch_list: List[float] = []

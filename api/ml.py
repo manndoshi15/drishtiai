@@ -19,19 +19,19 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def run(assignments: dict, config_path: Path, output_path: Path, fast: bool, use_cache: bool, progress_cb) -> dict:
-    return _run_developer(assignments, output_path, progress_cb)
+    return _run_developer(assignments, output_path, progress_cb, fast=fast)
 
 
-def _run_developer(assignments: dict, output_path: Path, progress_cb) -> dict:
+def _run_developer(assignments: dict, output_path: Path, progress_cb, fast: bool = False) -> dict:
     legacy_root = Path(os.getenv("DEVELOPER_PIPELINE_ROOT", str(ROOT / "pipeline_basci"))).resolve()
     if not (legacy_root / "pipeline" / "pipeline_runner.py").is_file():
         raise FileNotFoundError(f"Developer pipeline runner not found: {legacy_root}")
 
     detector = os.getenv("ML_DETECTOR", "yolov8s")
-    vlm_model = os.getenv("ML_VLM_MODEL", "qwen3-vl-4b-instruct")
+    vlm_model = "none" if fast else os.getenv("ML_VLM_MODEL", "qwen3-vl-4b-instruct")
     device = os.getenv("ML_DEVICE", "cuda")
     lm_studio_url = os.getenv("LM_STUDIO_URL", "http://localhost:1235/v1")
-    vlm_timeout = float(os.getenv("ML_VLM_TIMEOUT", "60"))
+    vlm_timeout = float(os.getenv("ML_VLM_TIMEOUT", "15"))
     vlm_retries = int(os.getenv("ML_VLM_RETRIES", "0"))
     vlm_keyframes = int(os.getenv("ML_VLM_MAX_KEYFRAMES", "1"))
     rooms = []
@@ -42,6 +42,7 @@ def _run_developer(assignments: dict, output_path: Path, progress_cb) -> dict:
         rooms.append(room_json)
         metadata[room["room_id"]] = room_meta
         progress_cb("Building analytics", room["room_id"], room_index / total_rooms)
+
 
     session = assemble.build_session_json(
         session_id=assignments.get("session_id", f"sess-{int(time.time())}"),
@@ -86,11 +87,13 @@ def _invoke_runner(legacy_root, video_path, detector, vlm_model, device, lm_stud
     code = (
         "import json; from pipeline.pipeline_runner import PipelineRunner, RunConfig; "
         f"cfg=RunConfig(video_path={str(video_path)!r}, detector={detector!r}, vlm_model={vlm_model!r}); "
-        f"cfg.l2['device']={device!r}; cfg.l3['lm_studio_url']={lm_studio_url!r}; "
+        f"cfg.l2['device']={device!r}; cfg.l2['imgsz']=640; cfg.l3['lm_studio_url']={lm_studio_url!r}; "
         f"cfg.l3['timeout']={vlm_timeout!r}; cfg.l3['retry_on_fail']={vlm_retries!r}; "
-        f"cfg.l3['max_keyframes']={vlm_keyframes!r}; cfg.l3['lavad_mode']=False; "
+        f"cfg.l3['max_keyframes']={vlm_keyframes!r}; cfg.l3['keyframe_max_dim']=512; "
+        f"cfg.l3['fast_gate']=True; cfg.l3['lavad_mode']=False; "
         "result=PipelineRunner(cfg, progress_cb=lambda pct, msg, data=None: print('DRISHTI_PROGRESS='+json.dumps({'pct': pct, 'msg': msg}), flush=True)).run(); print('DRISHTI_RESULT='+json.dumps(result.to_dict()), flush=True)"
     )
+
     process = subprocess.Popen([sys.executable, "-c", code], cwd=legacy_root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     result = None
     output = []

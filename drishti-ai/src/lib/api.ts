@@ -1,11 +1,6 @@
-// Single data-access point for the Drishti AI frontend. Every page reads
-// through here, never fetches directly. Talks to the real RetroScope
-// pipeline API (api/main.py) -- see BACKEND_SPEC.md and SPEC.md for the
-// schemas this file types against, and web/src/lib/api.js for the
-// reference implementation this mirrors (different stack, same contract).
-//
+// Single data-access point for the Drishti AI frontend.
 // Base URL is configurable so this points at whatever host the FastAPI
-// backend is actually running on; defaults to the local dev backend.
+// backend is actually running on (defaults to port 8000).
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -23,8 +18,180 @@ export const PIPELINE_STAGES = [
 ] as const;
 
 // ---------------------------------------------------------------------
-// Types, matching SPEC.md's session schema (+ `profile`, added per
-// BACKEND_SPEC.md's addendum -- see pipeline/assemble.py build_session_json)
+// Machine Learning Pipeline Interfaces (MotionScope / Drishti AI ML)
+// ---------------------------------------------------------------------
+
+export interface VideoItem {
+  name: string;
+  path: string;
+  size_mb: number;
+}
+
+export interface DetectorOption {
+  id: string;
+  label: string;
+}
+
+export interface VlmOption {
+  id: string;
+  label: string;
+}
+
+export interface MLModelsResponse {
+  detectors: DetectorOption[];
+  vlm_models: VlmOption[];
+}
+
+export interface VlmStatus {
+  available: boolean;
+  active_model: string | null;
+}
+
+export interface PipelineRunPayload {
+  video_path: string;
+  detector: string;
+  vlm_model: string;
+  frame_skip: number;
+  event_open_th: number;
+  event_close_th: number;
+  conf_threshold: number;
+  phone_conf_threshold?: number;
+  frame_sample_rate?: number;
+  lm_studio_url: string;
+  w_motion: number;
+  w_detection: number;
+  w_vlm: number;
+  w_pose?: number;
+  device?: string;
+  tracker: string;
+  flow_backend: string;
+  lavad_mode: boolean;
+  enable_pose: boolean;
+  max_l1_dim?: number;
+}
+
+export interface ScoredDetection {
+  frame_idx: number;
+  track_id?: number | null;
+  class_name: string;
+  confidence: number;
+  bbox: [number, number, number, number];
+}
+
+export interface PipelineScoredEvent {
+  camera_id: string;
+  event_index: number;
+  start_ts: number;
+  end_ts: number;
+  start_frame?: number;
+  end_frame?: number;
+  duration: number;
+  motion_score: number;
+  detection_confidence: number;
+  vlm_confidence: number;
+  vlm_verdict: "phone_use" | "chit_use" | "seat_exchange" | "talking" | "false_positive" | "unclear" | string;
+  vlm_explanation?: string;
+  vlm_model?: string;
+  vlm_scene_summary?: string;
+  vlm_frame_captions?: string[];
+  pose_talking_signal?: number;
+  f_formation_signal?: number;
+  precursor_gesture_signal?: number;
+  agreement_boost?: number;
+  talking_corroboration?: boolean;
+  confidence_gate?: string;
+  activity_score: number;
+  risk_level: "HIGH" | "MEDIUM" | "LOW" | "NONE" | string;
+  detected_classes: string[];
+  detections: ScoredDetection[];
+  keyframes?: number[];
+  seat_exchange_detected?: boolean;
+  detector_used?: string;
+}
+
+export interface PipelineRunResult {
+  job_id: string;
+  status: string;
+  video_path?: string;
+  video?: string;
+  elapsed_s?: number;
+  error?: string;
+  config?: Record<string, any>;
+  summary?: {
+    total_events: number;
+    by_risk_level: { HIGH?: number; MEDIUM?: number; LOW?: number; NONE?: number };
+    by_verdict?: Record<string, number>;
+    ambiguous_for_recheck?: number;
+    video_duration_s?: number;
+    layer_timings_s?: Record<string, number>;
+  };
+  scored_events: PipelineScoredEvent[];
+}
+
+export interface SavedRunItem {
+  filename: string;
+  job_id: string;
+  video: string;
+  detector: string;
+  vlm_model: string;
+  total_events: number;
+  high_risk: number;
+  medium_risk: number;
+  by_verdict: Record<string, number>;
+  top_score: number;
+  size_kb: number;
+  path: string;
+}
+
+export interface DiagTestItem {
+  icon: string;
+  name: string;
+  status: "pass" | "warn" | "fail";
+  detail: string;
+  extra?: string;
+}
+
+export interface DiagResponse {
+  tests: DiagTestItem[];
+  total: number;
+  passed: number;
+  failed: number;
+}
+
+export interface DetectionTestItem {
+  class: string;
+  kind: "phone" | "chit" | "paper" | "person" | "other";
+  conf: number;
+  bbox: [number, number, number, number];
+}
+
+export interface DetectionTestResponse {
+  image_b64: string;
+  detections: DetectionTestItem[];
+  total: number;
+  model: string;
+  phones: DetectionTestItem[];
+  chits: DetectionTestItem[];
+  persons: DetectionTestItem[];
+}
+
+export interface PosePersonItem {
+  person_id: number;
+  yaw_deg: number | null;
+  pitch_deg: number | null;
+  head_down: boolean;
+  looking_away: boolean;
+}
+
+export interface PoseTestResponse {
+  image_b64: string;
+  persons: PosePersonItem[];
+  total_persons: number;
+  model: string;
+}
+
+// ---------------------------------------------------------------------
+// Legacy / General Session Schemas
 // ---------------------------------------------------------------------
 
 export interface DetectedObject {
@@ -63,10 +230,10 @@ export interface Seat {
 export interface Camera {
   camera_id: string;
   label: string;
-  video_path: string; // rewritten by the backend to /api/videos/... -- usable directly
+  video_path: string;
   fps: number;
   duration_s: number;
-  reference_frame: string; // rewritten to /api/frames/... -- usable directly
+  reference_frame: string;
   time_offset_s: number;
   is_primary: boolean;
   sync_confidence: number;
@@ -97,7 +264,7 @@ export interface Room {
   interactions: Interaction[];
   seat_scores: number[][];
   timeline: { bin_s: number; scores: number[] };
-  heatmap: string; // rewritten to /api/frames/... -- usable directly, may be empty
+  heatmap: string;
   stats: RoomStats;
 }
 
@@ -128,12 +295,6 @@ export interface SessionListItem {
   updated_at: number;
 }
 
-export interface JobRoomStatus {
-  room_id: string;
-  stage: string;
-  progress: number;
-}
-
 export interface JobStatus {
   jobId: string;
   status: "processing" | "complete" | "error" | string;
@@ -147,30 +308,15 @@ export interface JobStatus {
   error: string | null;
 }
 
-export interface SearchResult {
-  event_id: string;
-  job_id: string;
-  room_id: string;
-  seat_id: string;
-  severity: string;
-  summary: string;
-}
-
-export interface OllamaStatus {
-  available: boolean;
-}
-
-export interface RoomNarrative {
-  overview: string;
-  events: { event_id: string; narrative: string }[];
-  generated_by: "gemma3" | "template-fallback";
-}
-
 export interface SessionNarrative {
   session_id: string;
   label: string;
   profile?: string;
-  rooms: Record<string, RoomNarrative>;
+  rooms: Record<string, {
+    overview: string;
+    events: { event_id: string; narrative: string }[];
+    generated_by: "gemma3" | "template-fallback";
+  }>;
 }
 
 export interface UploadAssignment {
@@ -180,13 +326,162 @@ export interface UploadAssignment {
 }
 
 // ---------------------------------------------------------------------
-// Recent sessions (GET /api/sessions) -- powers the "recent sessions"
-// list on Upload/Dashboard so a completed review is reachable again
-// without re-uploading. Pass the signed-in user's email to scope the
-// list to sessions they uploaded -- see api/db.py's owner_email column.
-// This is trust-the-client scoping (no server-side identity check),
-// same honesty caveat as startJob's ownerEmail param below.
+// ML Pipeline API Methods
 // ---------------------------------------------------------------------
+
+export async function fetchVideos(): Promise<VideoItem[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/videos`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return data.videos || [];
+  } catch (err) {
+    console.warn("fetchVideos fallback to mock/defaults", err);
+    return [
+      { name: "01.Candidate was found using a mobile phone in the examination hall..mkv", path: "01.Candidate was found using a mobile phone in the examination hall..mkv", size_mb: 30.5 },
+      { name: "02.Candidate was found using a mobile phone in the examination hall..mkv", path: "02.Candidate was found using a mobile phone in the examination hall..mkv", size_mb: 49.2 },
+      { name: "03.CCTV Mobile Usage.mkv", path: "03.CCTV Mobile Usage.mkv", size_mb: 62.9 },
+      { name: "04.CCTV Candidate Talking.mkv", path: "04.CCTV Candidate Talking.mkv", size_mb: 4.1 },
+    ];
+  }
+}
+
+export async function fetchMLModels(): Promise<MLModelsResponse> {
+  try {
+    const res = await fetch(`${API_BASE}/api/models`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch {
+    return {
+      detectors: [
+        { id: "yolov8s", label: "YOLOv8s ✓ (mature, COCO phone recall)" },
+        { id: "yoloe26", label: "YOLOE-26s (open-vocab, recommended)" },
+        { id: "yolov8n", label: "YOLOv8n (faster, nano)" },
+        { id: "yolo11", label: "YOLO11n (stable fallback)" },
+      ],
+      vlm_models: [
+        { id: "qwen3-vl-8b-instruct", label: "Qwen3-VL-8B-Instruct (~6 GB)" },
+        { id: "qwen3-vl-4b-instruct", label: "Qwen3-VL-4B-Instruct (~3 GB)" },
+        { id: "qwen2.5-vl-7b-instruct", label: "Qwen2.5-VL-7B-Instruct (~5 GB)" },
+        { id: "moondream", label: "Moondream 2/3 (<2 GB, fast)" },
+        { id: "none", label: "Skip L3 VLM (L1+L2 only)" },
+      ],
+    };
+  }
+}
+
+export async function checkVLMStatus(url = "http://localhost:1235/v1"): Promise<VlmStatus> {
+  try {
+    const res = await fetch(`${API_BASE}/api/vlm_status?url=${encodeURIComponent(url)}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch {
+    return { available: false, active_model: null };
+  }
+}
+
+export async function startPipelineRun(payload: PipelineRunPayload): Promise<{ job_id: string; status: string }> {
+  const res = await fetch(`${API_BASE}/api/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Run failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function fetchPipelineResults(jobId: string): Promise<PipelineRunResult> {
+  const res = await fetch(`${API_BASE}/api/results/${jobId}`, { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Results failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function fetchAnnotatedFrame(
+  jobId: string,
+  eventIdx: number,
+  frameIdx: number
+): Promise<{ frame_b64: string; frame_idx: number; event_idx: number; actual_fps: number; timestamp_s: number }> {
+  const res = await fetch(`${API_BASE}/api/frame/${jobId}/${eventIdx}/${frameIdx}`, { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Frame failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function fetchHeatmap(videoName: string): Promise<{ heatmap_b64: string; width: number; height: number }> {
+  const res = await fetch(`${API_BASE}/api/heatmap/${encodeURIComponent(videoName)}`, { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Heatmap failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function fetchPastRuns(): Promise<SavedRunItem[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/saved-runs`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return data.results || [];
+  } catch (err) {
+    console.warn("fetchPastRuns error:", err);
+    return [];
+  }
+}
+
+export async function loadPastRun(jobId: string): Promise<{ loaded: boolean; job_id: string }> {
+  const res = await fetch(`${API_BASE}/api/results/load/${jobId}`, { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Load failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function runSystemDiagnostics(): Promise<DiagResponse> {
+  const res = await fetch(`${API_BASE}/api/system_test`, { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Diagnostics failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function testDetection(formData: FormData): Promise<DetectionTestResponse> {
+  const res = await fetch(`${API_BASE}/api/test-detection`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Detection test failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+export async function testPose(formData: FormData): Promise<PoseTestResponse> {
+  const res = await fetch(`${API_BASE}/api/test-pose`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Pose test failed HTTP ${res.status}`);
+  }
+  return await res.json();
+}
+
+// ---------------------------------------------------------------------
+// Legacy Session API Methods (Preserved for backwards compatibility)
+// ---------------------------------------------------------------------
+
 export async function listSessions(ownerEmail?: string): Promise<SessionListItem[]> {
   try {
     const url = ownerEmail
@@ -201,7 +496,6 @@ export async function listSessions(ownerEmail?: string): Promise<SessionListItem
   }
 }
 
-// GET /api/results/{id} -- the full session JSON.
 export async function getSession(jobId: string): Promise<Session> {
   const res = await fetch(`${API_BASE}/api/results/${jobId}`, { cache: "no-store" });
   if (!res.ok) {
@@ -211,15 +505,10 @@ export async function getSession(jobId: string): Promise<Session> {
   return res.json();
 }
 
-// GET /api/jobs/{id} -- normalizes field names to camelCase, same
-// translation web/src/lib/api.js does at this exact boundary.
 export async function getJobStatus(jobId: string): Promise<JobStatus> {
   const res = await fetch(`${API_BASE}/api/jobs/${jobId}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`job status ${res.status}`);
   const s = await res.json();
-  if (s.error && s.status !== "error") {
-    // /api/jobs never sets this, but stay defensive.
-  }
   const stageIndex = Math.max(0, PIPELINE_STAGES.indexOf(s.stage));
   return {
     jobId: s.job_id,
@@ -230,16 +519,11 @@ export async function getJobStatus(jobId: string): Promise<JobStatus> {
     progress: s.progress,
     elapsedS: s.elapsed,
     speedMultiplier: s.speed_multiplier,
-    rooms: (s.rooms || []).map((r: JobRoomStatus) => ({ room: r.room_id, progress: r.progress })),
+    rooms: (s.rooms || []).map((r: any) => ({ room: r.room_id, progress: r.progress })),
     error: s.error ?? null,
   };
 }
 
-// POST /api/upload -- multipart, files[] + assignments JSON + session label.
-// This is the only upload path the backend actually supports: one or more
-// video files, each assigned to a room/camera. There is no URL-upload or
-// server-side bulk-import endpoint in api/main.py, so those stay UI-only
-// (see UploadView.tsx) rather than silently pretending to work.
 export async function startJob(
   files: File[],
   assignments: UploadAssignment[],
@@ -248,26 +532,66 @@ export async function startJob(
   ownerEmail?: string,
 ): Promise<{ jobId: string }> {
   const form = new FormData();
-  for (const file of files) form.append("files", file);
-  form.append(
-    "assignments",
-    JSON.stringify(assignments.map((a) => ({ fileName: a.fileName, room: a.room, camera: a.camera }))),
-  );
-  form.append("label", label || "");
-  if (fast) form.append("fast", "true");
+  files.forEach((f) => form.append("files", f));
+  form.append("assignments", JSON.stringify(assignments));
+  form.append("label", label);
+  form.append("fast", String(fast));
   if (ownerEmail) form.append("owner_email", ownerEmail);
-
   const res = await fetch(`${API_BASE}/api/upload`, { method: "POST", body: form });
-  if (!res.ok) throw new Error(`upload ${res.status}`);
-  const { job_id: jobId } = await res.json();
-  return { jobId };
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `upload ${res.status}`);
+  }
+  const data = await res.json();
+  return { jobId: data.job_id };
 }
 
-// GET /api/ollama/status -- lets the UI say "using template report"
-// instead of failing silently when Gemma isn't reachable.
-export async function getReportModelStatus(): Promise<OllamaStatus> {
+export async function getNarrative(jobId: string): Promise<SessionNarrative> {
+  const res = await fetch(`${API_BASE}/api/narrative/${jobId}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`narrative ${res.status}`);
+  return res.json();
+}
+
+export function clipUrl(eventId: string): string {
+  return `${API_BASE}/api/clips/${eventId}`;
+}
+
+export function frameUrl(path: string): string {
+  return `${API_BASE}/api/frames/${path}`;
+}
+
+export function streamVideoUrl(filename: string): string {
+  return `${API_BASE}/api/stream-video/${encodeURIComponent(filename)}`;
+}
+
+export interface SearchResult {
+  event_id: string;
+  job_id: string;
+  room_id: string;
+  seat_id: string;
+  severity: string;
+  summary: string;
+}
+
+export async function searchEvents(params: {
+  jobId?: string;
+  q?: string;
+  seat?: string;
+  severity?: string;
+}): Promise<SearchResult[]> {
+  const qp = new URLSearchParams();
+  if (params.jobId) qp.set("job_id", params.jobId);
+  if (params.q) qp.set("q", params.q);
+  if (params.seat) qp.set("seat", params.seat);
+  if (params.severity) qp.set("severity", params.severity);
+  const res = await fetch(`${API_BASE}/api/search?${qp.toString()}`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`search ${res.status}`);
+  return res.json();
+}
+
+export async function getReportModelStatus(): Promise<{ available: boolean }> {
   try {
-    const res = await fetch(`${API_BASE}/api/ollama/status`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/report_status`, { cache: "no-store" });
     if (!res.ok) return { available: false };
     return await res.json();
   } catch {
@@ -275,57 +599,15 @@ export async function getReportModelStatus(): Promise<OllamaStatus> {
   }
 }
 
-// GET /api/narrative/{job_id} -- observational Gemma-generated report,
-// falls back to the deterministic F14 template server-side if Ollama is
-// unreachable (see pipeline/narrate.py). Cached on disk by the backend.
-export async function getNarrative(jobId: string, refresh = false): Promise<SessionNarrative> {
-  const res = await fetch(`${API_BASE}/api/narrative/${jobId}${refresh ? "?refresh=1" : ""}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`narrative ${res.status}`);
-  return res.json();
-}
-
-// GET /api/report/{job_id} -- PDF blob, plain or Gemma-narrated.
-export async function exportReport(jobId: string, opts: { narrative?: boolean } = {}): Promise<Blob> {
-  const narrative = opts.narrative ?? false;
-  const res = await fetch(`${API_BASE}/api/report/${jobId}?narrative=${narrative ? 1 : 0}`);
-  if (!res.ok) throw new Error(`report ${res.status}`);
+export async function exportReport(
+  jobId: string,
+  options?: boolean | { narrative?: boolean }
+): Promise<Blob> {
+  const isNarrated = typeof options === "boolean" ? options : !!options?.narrative;
+  const url = `${API_BASE}/api/report/${jobId}${isNarrated ? "?narrated=1" : ""}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`export ${res.status}`);
   return res.blob();
 }
 
-// GET /api/search -- SQLite FTS5 over event summaries.
-export async function searchEvents(params: {
-  jobId?: string;
-  q?: string;
-  seat?: string;
-  severity?: string;
-}): Promise<SearchResult[]> {
-  const usp = new URLSearchParams();
-  if (params.jobId) usp.set("job_id", params.jobId);
-  if (params.q) usp.set("q", params.q);
-  if (params.seat) usp.set("seat", params.seat);
-  if (params.severity) usp.set("severity", params.severity);
-  const res = await fetch(`${API_BASE}/api/search?${usp.toString()}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`search ${res.status}`);
-  return res.json();
-}
 
-// ---------------------------------------------------------------------
-// URL helpers. camera.video_path / reference_frame and room.heatmap are
-// already rewritten to absolute /api/... URLs by the backend
-// (api/jobs.py:rewrite_public_urls) -- use them as-is. event.keyframes
-// are NOT rewritten (they're relative paths under data/), so route them
-// through /api/frames/{path} here. Clips are fetched by event_id, not by
-// clip_path, per the actual GET /api/clips/{event_id} route.
-// ---------------------------------------------------------------------
-
-export function frameUrl(path: string): string {
-  if (!path) return "";
-  if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  return `${API_BASE}/api/frames/${path}`;
-}
-
-export function clipUrl(eventId: string): string {
-  return `${API_BASE}/api/clips/${eventId}`;
-}

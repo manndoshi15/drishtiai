@@ -12,14 +12,15 @@ import ThemeToggle from "@/components/ThemeToggle";
 
 const MARKETING_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/how-it-works", label: "How it works" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/privacy", label: "Privacy" },
+  { href: "/dev-api", label: "API Tester" },
 ];
 
 const APP_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/upload", label: "Upload" },
+  { href: "/dev-api", label: "API Tester" },
   { href: "/settings", label: "Settings" },
 ];
 
