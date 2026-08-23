@@ -192,14 +192,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">Event Open Threshold</span>
-              <span className="font-mono text-accent">{config.event_open_th.toFixed(3)}</span>
+              <span className="font-mono text-accent">{(config.event_open_th ?? 0.015).toFixed(3)}</span>
             </div>
             <input
               type="range"
               min={0.001}
               max={0.08}
               step={0.001}
-              value={config.event_open_th}
+              value={config.event_open_th ?? 0.015}
               onChange={(e) => updateField("event_open_th", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />
@@ -208,14 +208,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">Event Close Threshold</span>
-              <span className="font-mono text-accent">{config.event_close_th.toFixed(3)}</span>
+              <span className="font-mono text-accent">{(config.event_close_th ?? 0.006).toFixed(3)}</span>
             </div>
             <input
               type="range"
               min={0.001}
               max={0.04}
               step={0.001}
-              value={config.event_close_th}
+              value={config.event_close_th ?? 0.006}
               onChange={(e) => updateField("event_close_th", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />
@@ -224,14 +224,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">Detection Confidence</span>
-              <span className="font-mono text-accent">{config.conf_threshold.toFixed(2)}</span>
+              <span className="font-mono text-accent">{(config.conf_threshold ?? 0.25).toFixed(2)}</span>
             </div>
             <input
               type="range"
               min={0.1}
               max={0.9}
               step={0.05}
-              value={config.conf_threshold}
+              value={config.conf_threshold ?? 0.25}
               onChange={(e) => updateField("conf_threshold", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />
@@ -251,14 +251,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">Motion Weight</span>
-              <span className="font-mono text-accent">{config.w_motion.toFixed(2)}</span>
+              <span className="font-mono text-accent">{(config.w_motion ?? 0.15).toFixed(2)}</span>
             </div>
             <input
               type="range"
               min={0}
               max={1}
               step={0.05}
-              value={config.w_motion}
+              value={config.w_motion ?? 0.15}
               onChange={(e) => updateField("w_motion", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />
@@ -267,14 +267,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">Detection Weight</span>
-              <span className="font-mono text-accent">{config.w_detection.toFixed(2)}</span>
+              <span className="font-mono text-accent">{(config.w_detection ?? 0.35).toFixed(2)}</span>
             </div>
             <input
               type="range"
               min={0}
               max={1}
               step={0.05}
-              value={config.w_detection}
+              value={config.w_detection ?? 0.35}
               onChange={(e) => updateField("w_detection", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />
@@ -283,14 +283,14 @@ export default function PipelineControls({
           <div>
             <div className="flex justify-between text-xs font-medium">
               <span className="text-dim">VLM Weight</span>
-              <span className="font-mono text-accent">{config.w_vlm.toFixed(2)}</span>
+              <span className="font-mono text-accent">{(config.w_vlm ?? 0.35).toFixed(2)}</span>
             </div>
             <input
               type="range"
               min={0}
               max={1}
               step={0.05}
-              value={config.w_vlm}
+              value={config.w_vlm ?? 0.35}
               onChange={(e) => updateField("w_vlm", parseFloat(e.target.value))}
               className="mt-2 h-1.5 w-full accent-accent"
             />

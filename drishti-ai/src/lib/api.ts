@@ -2,7 +2,7 @@
 // Base URL is configurable so this points at whatever host the FastAPI
 // backend is actually running on (defaults to port 8000).
 export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://10.120.133.188:8000";
 
 export const PIPELINE_STAGES = [
   "Reading video",
@@ -49,24 +49,24 @@ export interface VlmStatus {
 
 export interface PipelineRunPayload {
   video_path: string;
-  detector: string;
-  vlm_model: string;
-  frame_skip: number;
-  event_open_th: number;
-  event_close_th: number;
-  conf_threshold: number;
+  detector?: string;
+  vlm_model?: string;
+  frame_skip?: number;
+  event_open_th?: number;
+  event_close_th?: number;
+  conf_threshold?: number;
   phone_conf_threshold?: number;
   frame_sample_rate?: number;
-  lm_studio_url: string;
-  w_motion: number;
-  w_detection: number;
-  w_vlm: number;
+  lm_studio_url?: string;
+  w_motion?: number;
+  w_detection?: number;
+  w_vlm?: number;
   w_pose?: number;
   device?: string;
-  tracker: string;
-  flow_backend: string;
-  lavad_mode: boolean;
-  enable_pose: boolean;
+  tracker?: string;
+  flow_backend?: string;
+  lavad_mode?: boolean;
+  enable_pose?: boolean;
   max_l1_dim?: number;
 }
 
@@ -126,6 +126,7 @@ export interface PipelineRunResult {
     layer_timings_s?: Record<string, number>;
   };
   scored_events: PipelineScoredEvent[];
+  person_profiles?: unknown[];
 }
 
 export interface SavedRunItem {
@@ -393,6 +394,44 @@ export async function startPipelineRun(payload: PipelineRunPayload): Promise<{ j
   return await res.json();
 }
 
+export async function uploadVideo(file: File): Promise<{ filename: string; video_path: string; size_mb: number; status: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API_BASE}/api/upload`, { method: "POST", body: form });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || `Upload failed HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+export interface PipelineProgressEvent {
+  pct: number;
+  msg: string;
+  data: PipelineRunResult | null;
+}
+
+export function streamPipelineProgress(
+  jobId: string,
+  onProgress: (event: PipelineProgressEvent) => void,
+  onError: () => void,
+): EventSource {
+  const stream = new EventSource(`${API_BASE}/api/stream/${encodeURIComponent(jobId)}`);
+  stream.onmessage = (message) => {
+    if (message.data === "[DONE]") {
+      stream.close();
+      return;
+    }
+    try {
+      onProgress(JSON.parse(message.data) as PipelineProgressEvent);
+    } catch {
+      // Ignore malformed keep-alive messages without breaking the stream.
+    }
+  };
+  stream.onerror = () => onError();
+  return stream;
+}
+
 export async function fetchPipelineResults(jobId: string): Promise<PipelineRunResult> {
   const res = await fetch(`${API_BASE}/api/results/${jobId}`, { cache: "no-store" });
   if (!res.ok) {
@@ -500,9 +539,75 @@ export async function getSession(jobId: string): Promise<Session> {
   const res = await fetch(`${API_BASE}/api/results/${jobId}`, { cache: "no-store" });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `results ${res.status}`);
+    throw new Error(body.detail || body.error || `results ${res.status}`);
   }
-  return res.json();
+  const result = await res.json();
+  if (Array.isArray(result.rooms)) return result as Session;
+  return pipelineResultToSession(result as PipelineRunResult);
+}
+
+function pipelineResultToSession(result: PipelineRunResult): Session {
+  const events = (result.scored_events || []).map((event, index): SessionEvent => ({
+    event_id: `${result.job_id}-${event.event_index ?? index}`,
+    room_id: result.job_id,
+    seat_id: `Candidate ${index + 1}`,
+    start_s: event.start_ts,
+    end_s: event.end_ts,
+    severity: event.risk_level === "HIGH" ? "red" : "yellow",
+    peak_z: event.activity_score,
+    objects: (event.detections || []).map((d) => ({
+      label: d.class_name,
+      conf: d.confidence,
+      bbox: d.bbox,
+      quality_flag: "ok",
+    })),
+    partner_seats: [],
+    visible_in: [event.camera_id],
+    best_camera: event.camera_id,
+    clip_path: "",
+    keyframes: (event.keyframes || []).map(
+      (frame) => `${API_BASE}/api/frame/${encodeURIComponent(result.job_id)}/${event.event_index ?? index}/${frame}`,
+    ),
+    summary: event.vlm_explanation || event.vlm_scene_summary || event.vlm_verdict || "Flagged activity requires review.",
+    reviewed: false,
+  }));
+  const duration = result.summary?.video_duration_s ?? Math.max(0, ...events.map((event) => event.end_s));
+  const red = events.filter((event) => event.severity === "red").length;
+  const room: Room = {
+    room_id: result.job_id,
+    label: result.video_path?.split(/[\\/]/).pop() || result.video?.split(/[\\/]/).pop() || "Analysis recording",
+    cameras: [],
+    seats: [],
+    events,
+    interactions: [],
+    seat_scores: [],
+    timeline: { bin_s: 1, scores: [] },
+    heatmap: "",
+    stats: {
+      duration_s: duration,
+      events_total: events.length,
+      events_red: red,
+      events_yellow: events.length - red,
+      seats_flagged: events.length,
+      seats_total: events.length,
+      processed_s: result.elapsed_s ?? 0,
+    },
+  };
+  return {
+    session_id: result.job_id,
+    label: room.label,
+    date: new Date().toISOString().slice(0, 10),
+    status: result.status,
+    rooms: [room],
+    stats: {
+      rooms_total: 1,
+      events_total: events.length,
+      events_red: red,
+      events_yellow: events.length - red,
+      duration_s: duration,
+      footage_s: duration,
+    },
+  };
 }
 
 export async function getJobStatus(jobId: string): Promise<JobStatus> {
@@ -525,25 +630,12 @@ export async function getJobStatus(jobId: string): Promise<JobStatus> {
 }
 
 export async function startJob(
-  files: File[],
-  assignments: UploadAssignment[],
-  label: string,
-  fast = false,
-  ownerEmail?: string,
+  file: File,
+  options: Omit<PipelineRunPayload, "video_path"> = {},
 ): Promise<{ jobId: string }> {
-  const form = new FormData();
-  files.forEach((f) => form.append("files", f));
-  form.append("assignments", JSON.stringify(assignments));
-  form.append("label", label);
-  form.append("fast", String(fast));
-  if (ownerEmail) form.append("owner_email", ownerEmail);
-  const res = await fetch(`${API_BASE}/api/upload`, { method: "POST", body: form });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `upload ${res.status}`);
-  }
-  const data = await res.json();
-  return { jobId: data.job_id };
+  const uploaded = await uploadVideo(file);
+  const job = await startPipelineRun({ video_path: uploaded.video_path, ...options });
+  return { jobId: job.job_id };
 }
 
 export async function getNarrative(jobId: string): Promise<SessionNarrative> {
@@ -557,7 +649,7 @@ export function clipUrl(eventId: string): string {
 }
 
 export function frameUrl(path: string): string {
-  return `${API_BASE}/api/frames/${path}`;
+  return path.startsWith("http://") || path.startsWith("https://") ? path : `${API_BASE}/api/frames/${path}`;
 }
 
 export function streamVideoUrl(filename: string): string {
@@ -609,5 +701,3 @@ export async function exportReport(
   if (!res.ok) throw new Error(`export ${res.status}`);
   return res.blob();
 }
-
-

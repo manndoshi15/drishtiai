@@ -326,8 +326,8 @@ export default function DashboardPage() {
       ...prev,
       {
         timestamp: new Date().toLocaleTimeString(),
-        detector: config.detector,
-        vlm: config.vlm_model,
+        detector: config.detector || "yolov8s",
+        vlm: config.vlm_model || "qwen3-vl-8b-instruct",
         total: scored.length,
         high: byRisk.HIGH || 0,
         medium: byRisk.MEDIUM || 0,

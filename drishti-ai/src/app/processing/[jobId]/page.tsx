@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getJobStatus, type JobStatus } from "@/lib/api";
+import { streamPipelineProgress, type JobStatus } from "@/lib/api";
 import { Terminal, ChevronDown, ChevronUp, Copy, Check, Activity, ShieldAlert } from "lucide-react";
 
 interface LogEntry {
@@ -40,18 +40,39 @@ export default function ProcessingPage() {
       },
     ]);
 
-    const tick = async () => {
-      try {
-        const s = await getJobStatus(jobId);
+    const startedAt = Date.now();
+    const stream = streamPipelineProgress(
+      jobId,
+      ({ pct, msg, data }) => {
         if (!alive) return;
-        setStatus(s);
+        const stage = msg || "Processing";
+        const complete = pct >= 100 || stage.toLowerCase() === "done" || data?.status === "done";
+        const progress = Math.max(0, Math.min(1, pct / 100));
+        const stageIndex = stage.toLowerCase().includes("l1") ? 0
+          : stage.toLowerCase().includes("l2b") ? 2
+          : stage.toLowerCase().includes("l2") ? 1
+          : stage.toLowerCase().includes("l3") ? 2
+          : stage.toLowerCase().includes("l4") ? 3
+          : 0;
+        setStatus({
+          jobId,
+          status: complete ? "complete" : "processing",
+          stage,
+          stageIndex,
+          stageCount: 5,
+          progress,
+          elapsedS: (Date.now() - startedAt) / 1000,
+          speedMultiplier: 0,
+          rooms: [],
+          error: null,
+        });
 
         // Append log on stage transition or significant update
-        if (s.stage && s.stage !== lastStageRef.current) {
-          lastStageRef.current = s.stage;
-          const stageLower = s.stage.toLowerCase();
+        if (stage !== lastStageRef.current) {
+          lastStageRef.current = stage;
+          const stageLower = stage.toLowerCase();
           let logType: LogEntry["type"] = "info";
-          let detail = `Processing stage: ${s.stage}`;
+          let detail = stage;
 
           if (stageLower.includes("reading") || stageLower.includes("motion")) {
             logType = "l1";
@@ -75,29 +96,14 @@ export default function ProcessingPage() {
             {
               id: logCounter++,
               time: new Date().toLocaleTimeString(),
-              stage: s.stage,
+              stage,
               msg: detail,
               type: logType,
             },
           ]);
         }
 
-        if (s.status === "error") {
-          setError(s.error || "Pipeline job failed");
-          setLogs((prev) => [
-            ...prev,
-            {
-              id: logCounter++,
-              time: new Date().toLocaleTimeString(),
-              stage: "Error",
-              msg: `Execution error: ${s.error}`,
-              type: "info",
-            },
-          ]);
-          return;
-        }
-
-        if (s.status === "complete" && !doneRef.current) {
+        if (complete && !doneRef.current) {
           doneRef.current = true;
           setLogs((prev) => [
             ...prev,
@@ -113,16 +119,16 @@ export default function ProcessingPage() {
             router.replace(`/review/${jobId}`);
           }, 800);
         }
-      } catch (err) {
-        if (alive) setError(err instanceof Error ? err.message : "Could not reach the backend");
-      }
-    };
-
-    tick();
-    const id = setInterval(tick, 500);
+      },
+      () => {
+        if (alive && !doneRef.current) {
+          setError("The backend progress stream disconnected before the analysis finished.");
+        }
+      },
+    );
     return () => {
       alive = false;
-      clearInterval(id);
+      stream.close();
     };
   }, [jobId, router]);
 

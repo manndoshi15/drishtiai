@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { listSessions, startJob, fetchVideos, type SessionListItem, type UploadAssignment, type VideoItem, streamVideoUrl } from "@/lib/api";
+import { listSessions, startJob, startPipelineRun, fetchVideos, type SessionListItem, type VideoItem, streamVideoUrl } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import { Play, Pause, Film, Upload, ChevronRight, AlertCircle } from "lucide-react";
 
@@ -97,14 +97,17 @@ export default function UploadView() {
   }, [rows]);
 
   const addFiles = useCallback((fileList: FileList) => {
-    const incoming: Row[] = Array.from(fileList).map((file) => ({
+    const file = fileList.item(0);
+    if (!file) return;
+    setError(fileList.length > 1 ? "This backend processes one video per analysis. The first selected file was added." : null);
+    const incoming: Row[] = [file].map((file) => ({
       id: `f${seq++}`,
       file,
       room: suggestRoomName(file.name),
       camera: "",
     }));
-    setRows((prev) => {
-      const next = [...prev, ...incoming];
+    setRows(() => {
+      const next = incoming;
       const perRoomCount = new Map<string, number>();
       return next.map((r) => {
         const key = normalizeRoomKey(r.room);
@@ -132,18 +135,8 @@ export default function UploadView() {
     setError(null);
     setStarting(true);
     try {
-      const assignments: UploadAssignment[] = rows.map((r) => ({
-        fileName: r.file.name,
-        room: r.room.trim(),
-        camera: r.camera.trim() || "Camera 1",
-      }));
-      const { jobId } = await startJob(
-        rows.map((r) => r.file),
-        assignments,
-        label.trim(),
-        false,
-        ownerEmail,
-      );
+      if (rows.length !== 1) throw new Error("Select exactly one video. The connected backend runs one recording per job.");
+      const { jobId } = await startJob(rows[0].file);
       router.push(`/processing/${jobId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
@@ -165,6 +158,19 @@ export default function UploadView() {
   const selectVideoForPreview = (v: VideoItem) => {
     setPreviewVideo(v);
     setVideoPlaying(false);
+  };
+
+  const handleServerVideoStart = async () => {
+    if (!previewVideo) return;
+    setError(null);
+    setStarting(true);
+    try {
+      const { job_id } = await startPipelineRun({ video_path: previewVideo.path });
+      router.push(`/processing/${job_id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start analysis");
+      setStarting(false);
+    }
   };
 
   return (
@@ -324,9 +330,8 @@ export default function UploadView() {
                     <p className="text-xs text-dim">{previewVideo.size_mb} MB</p>
                   </div>
                   <button
-                    onClick={() => {
-                      router.push(`/upload?video=${encodeURIComponent(previewVideo.name)}`);
-                    }}
+                    onClick={handleServerVideoStart}
+                    disabled={starting}
                     className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:opacity-90"
                   >
                     Analyse this video →
@@ -369,17 +374,16 @@ export default function UploadView() {
             <input
               ref={inputRef}
               type="file"
-              multiple
               accept="video/*"
               className="hidden"
               onChange={(e) => e.target.files && addFiles(e.target.files)}
             />
             <Upload className="h-8 w-8 text-dim/50" />
             <p className="text-text">
-              {rows.length === 0 ? "Drop examination recordings here" : "Drop more recordings, or click to browse."}
+              {rows.length === 0 ? "Drop one examination recording here" : "Click to replace the selected recording."}
             </p>
             <p className="max-w-md text-xs text-dim">
-              One file, several angles of one room, or several rooms. Assign each file to a room below.
+              The connected backend runs one video per analysis job. Supported formats include MKV, MP4, AVI, MOV, and WMV.
             </p>
           </div>
 
